@@ -148,6 +148,17 @@ nav.tabs a[aria-current=page] { color: var(--ink); border-bottom-color: var(--in
 .day-context span.item i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .sets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .sets span { background: var(--wash); border-radius: 5px; padding: 1px 7px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ex-list-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; margin: 14px 0 2px; }
+.ex-list-head .link { min-height: 30px; font-size: 13px; font-weight: 500; }
+.set-editor .ex-name { font-weight: 600; font-size: 13.5px; padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--grid); }
+.set-editor .ex-tag { margin: 12px 0 -4px; }
+.set-row { display: grid; grid-template-columns: 22px 58px 10px 72px minmax(0, 1fr) 34px; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; }
+.set-row input { width: 100%; min-width: 0; padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.set-row input[aria-invalid=true] { border-color: var(--critical); }
+.set-row .n, .set-row .x, .set-row .unit { color: var(--ink-2); }
+.set-row .text { grid-column: 2 / 6; }
+.set-row .remove { min-height: 36px; color: var(--muted); }
+.set-editor .add { min-height: 32px; margin-top: 4px; padding-left: 26px; font-size: 13px; }
 .subnav { margin-bottom: 12px; max-width: 100%; overflow-x: auto; white-space: nowrap; }
 .subnav a { flex: none; }
 .group-head { color: var(--ink-2); font-size: 12.5px; font-weight: 600; margin: 14px 0 2px; }
@@ -758,7 +769,7 @@ const COMPOUND_REPS = 10, ISOLATION_REPS = 12, CORE_REPS = 20;
 const HARD_RIDE_SCORE = 50;
 const RANGES = [[7, "7 dní"], [30, "30 dní"], [90, "90 dní"], [365, "1 rok"]];
 
-const state = { range: 30, day: localDay(new Date()), trend: null, dayDoc: null, dayExtra: null, readiness: [], recovery: [], strength: [], workouts: [], activities: [], intensity: null, intensityWeeks: 8, summary: null, appleLast: null, syncing: false, loadedAt: Date.now(), ai: [], aiError: null, aiDrafts: {}, aiOpen: null, openChats: new Set(), plannerOpen: false, plans: [], weekView: 0, proposal: null, pick: { sport: "beh", type: null }, pickDay: null, planError: "", sportRange: 365, sportMetric: "efficiency", swims: new Map(), weeks: CALENDAR_WEEKS, totals: new Map(), rest: [], weight: [], vo2: [], fat: null, lean: null, metric: "weight", search: "", bodyOpen: null, sheetDay: null, bodyDay: true, goals: [], goalForm: null, details: new Map(), hrZones: null, mapMode: "pace", efforts: new Map(), journal: new Map(), journalSettings: { custom: [], hidden: [] }, journalDrafts: {}, journalOpen: false, journalDay: null, meals: [], feel: new Map(), feelDrafts: {}, feelOpen: null };
+const state = { range: 30, day: localDay(new Date()), trend: null, dayDoc: null, dayExtra: null, readiness: [], recovery: [], strength: [], workouts: [], activities: [], intensity: null, intensityWeeks: 8, summary: null, appleLast: null, syncing: false, loadedAt: Date.now(), ai: [], aiError: null, aiDrafts: {}, aiOpen: null, openChats: new Set(), plannerOpen: false, plans: [], weekView: 0, proposal: null, pick: { sport: "beh", type: null }, pickDay: null, planError: "", sportRange: 365, sportMetric: "efficiency", swims: new Map(), weeks: CALENDAR_WEEKS, totals: new Map(), rest: [], weight: [], vo2: [], fat: null, lean: null, metric: "weight", search: "", bodyOpen: null, sheetDay: null, bodyDay: true, goals: [], goalForm: null, details: new Map(), hrZones: null, mapMode: "pace", efforts: new Map(), journal: new Map(), journalSettings: { custom: [], hidden: [] }, journalDrafts: {}, journalOpen: false, journalDay: null, meals: [], feel: new Map(), feelDrafts: {}, feelOpen: null, workoutEdit: null };
 
 function storedKey() {
   try { return localStorage.getItem(KEY_NAME) || ""; } catch { return ""; }
@@ -1057,6 +1068,7 @@ function parseWorkout(doc) {
     id: doc.id, day: start.slice(0, 10), region: regions.length === REGIONS.length ? "Celé telo" : regions[0].label,
     title: name.replace(/^Motra - /, "").replace(/^\w+ (Morning|Afternoon|Evening|Night) /, "").replace(/ (Strength )?(Session|Workout|Training|Focus)$/, ""),
     time: /Duration:\s*(.+)/.exec(description)?.[1].trim().replace("h", " h").replace("m", " min") ?? "", volume: 0, sets: 0, exercises: [],
+    edited: !!doc.data.original_description,
   };
   const volume = /^TVL:\s*([\d.]+)(K?)/.exec(description.trim().split(/\r?\n/).find((l) => l.startsWith("TVL:")) ?? "");
   if (volume) workout.volume = Number(volume[1]) * (volume[2] ? 1000 : 1);
@@ -1086,6 +1098,103 @@ function setLabel(set) {
   if (set.text) return set.text;
   const load = set.kg == null ? "vlastná váha" : `${num(set.kg, set.kg % 1 ? 1 : 0)} kg`;
   return `${set.reps} × ${load}${set.perSide ? " / strana" : ""}`;
+}
+
+// A mistyped weight is fixed in the stored description itself, so records, progress and the coach all
+// read the fix. The Strava text stays beside it to go back to, a sync never fetches it again.
+const SET_LOAD = /^\d+ reps x (?:[\d.]+ kg|BW)/;
+const setVolume = (sets) => sets.reduce((sum, set) => sum + (set.kg ?? 0) * (set.reps ?? 0) * (set.perSide ? 2 : 1), 0);
+const workoutVolume = (exercises) => exercises.reduce((sum, e) => sum + setVolume(e.sets), 0);
+function setLine(set, template) {
+  if (set.text) return set.text;
+  const load = `${set.reps} reps x ${set.kg == null ? "BW" : `${set.kg} kg`}`;
+  // The rest of the line, like "per side" or "(Assisted)", stays as Motra wrote it.
+  return template && SET_LOAD.test(template) ? template.replace(SET_LOAD, load) : `${load}${set.perSide ? " per side" : ""}`;
+}
+// Null when the exercises no longer match the description, the workout changed in the meantime.
+function rewriteSets(description, exercises) {
+  const eol = description.includes("\r\n") ? "\r\n" : "\n";
+  const out = [];
+  let index = -1, open = null;
+  const flush = () => {
+    if (open) open.exercise.sets.forEach((set, n) => out.push(`Set ${n + 1}: ${setLine(set, open.templates[n] ?? open.templates.at(-1))}`));
+    open = null;
+  };
+  for (const raw of description.split(/\r?\n/)) {
+    const line = raw.trim();
+    const set = /^Set \d+:\s*(.*)$/.exec(line);
+    if (set && open) { open.templates.push(set[1]); continue; }
+    flush();
+    out.push(raw);
+    if (set || !line || /^(Tracked with|TVL:|Duration:|Calories:|Exercises:)/.test(line) || line === "Superset") continue;
+    index++;
+    if (exercises[index]?.name !== line) return null;
+    open = { exercise: exercises[index], templates: [] };
+  }
+  flush();
+  return index === exercises.length - 1 ? out.join(eol) : null;
+}
+// Motra's total moves by what the fix changed, whatever else it counts stays in it.
+function withVolume(description, change) {
+  return description.replace(/^(TVL:\s*)([\d.]+)(K?)/m, (_, head, value, thousands) => {
+    const total = Math.max(0, Number(value) * (thousands ? 1000 : 1) + change);
+    return head + (total >= 1000 ? `${(total / 1000).toFixed(1)}K` : String(Math.round(total)));
+  });
+}
+const kgField = (kg) => (kg == null ? "" : String(kg).replace(".", ","));
+function editDraft(workout) {
+  return { id: workout.id, error: "", exercises: workout.exercises.map((e) => ({ name: e.name, superset: e.superset,
+    sets: e.sets.map((set) => (set.text ? { text: set.text } : { reps: String(set.reps), kg: kgField(set.kg), perSide: set.perSide })) })) };
+}
+const repsValue = (text) => Number(text.trim());
+const kgValue = (text) => (text.trim() === "" ? null : Number(text.trim().replace(",", ".")));
+const validReps = (reps) => Number.isInteger(reps) && reps > 0 && reps < 1000;
+const validKg = (kg) => kg == null || (Number.isFinite(kg) && kg >= 0 && kg < 1000);
+// Null while any field is not a number.
+function draftExercises(draft) {
+  const exercises = draft.exercises.map((e) => ({ name: e.name, sets: e.sets.map((set) =>
+    (set.text ? { text: set.text } : { reps: repsValue(set.reps), kg: kgValue(set.kg), perSide: set.perSide })) }));
+  return exercises.every((e) => e.sets.every((set) => set.text || (validReps(set.reps) && validKg(set.kg)))) ? exercises : null;
+}
+function replaceWorkout(doc) {
+  const workout = parseWorkout(doc);
+  state.workouts = state.workouts.map((w) => (w.id === workout.id ? workout : w));
+  saveSnapshot();
+}
+async function saveWorkoutEdit(id) {
+  const draft = state.workoutEdit;
+  const exercises = draftExercises(draft);
+  if (!exercises) { draft.error = "Opakovania musia byť celé číslo, váha číslo v kg alebo prázdna pre vlastnú váhu."; render(); return; }
+  try {
+    const doc = await api(`/api/strava_strength/${id}`);
+    const before = parseWorkout(doc);
+    const rewritten = rewriteSets(doc.data.description, exercises);
+    if (rewritten == null) throw new Error("changed");
+    const description = withVolume(rewritten, workoutVolume(exercises) - workoutVolume(before.exercises));
+    if (description !== withVolume(rewriteSets(doc.data.description, before.exercises), 0)) {
+      const original = doc.data.original_description ?? doc.data.description;
+      await write("PATCH", `/api/strava_strength/${id}`, { description, original_description: original });
+      replaceWorkout({ ...doc, data: { ...doc.data, description, original_description: original } });
+    }
+    state.workoutEdit = null;
+  } catch {
+    draft.error = "Opravu sa nepodarilo uložiť. Skús to znova.";
+  }
+  render();
+}
+async function restoreWorkout(id) {
+  try {
+    const doc = await api(`/api/strava_strength/${id}`);
+    const { original_description: original, ...data } = doc.data;
+    if (original) {
+      await write("PATCH", `/api/strava_strength/${id}`, { description: original, original_description: null });
+      replaceWorkout({ ...doc, data: { ...data, description: original } });
+    }
+    state.workoutEdit = null;
+  } catch {
+    state.workoutEdit.error = "Pôvodný zápis sa nepodarilo vrátiť. Skús to znova.";
+  }
+  render();
 }
 
 function regionsOf(activity) {
@@ -1644,7 +1753,7 @@ function workoutPane(workout, index) {
     contextRow(workout.day, ["WeightTraining"], workout.id),
     feelForm(workout.id, workout.day, "WeightTraining"),
     aiBlock("workout", workout.id, "Zhodnotiť tréning"),
-    h("p", { class: "hint", text: "Pri každom cviku je zmena oproti minulému razu: viac váhy, alebo pri rovnakej váhe viac opakovaní. Pod cvikom je, čo si mal minule. Klikni na cvik pre jeho históriu." }));
+    h("p", { class: "hint", text: "Pri každom cviku je zmena oproti minulému razu: viac váhy, alebo pri rovnakej váhe viac opakovaní. Pod cvikom je, čo si mal minule. Klikni na cvik pre jeho históriu. Zle zapísanú váhu alebo opakovania oprav cez Upraviť, rekordy, progres aj tréner potom rátajú s opravou." }));
   const changes = [];
   const rows = [];
   let inSuperset = false;
@@ -1694,8 +1803,48 @@ function workoutPane(workout, index) {
         h("span", { class: "value" }, h("b", { text: `${num((now.get(m) ?? 0) / 1000, 1)} t` }),
           previous ? ` / ${num((then.get(m) ?? 0) / 1000, 1)}` : ""))));
   }
-  pane.append(...rows);
+  const editing = state.workoutEdit?.id === workout.id;
+  pane.append(h("div", { class: "ex-list-head" }, h("span", { text: workout.edited ? "Cviky · opravené ručne" : "Cviky" }),
+    editing ? null : h("button", { type: "button", class: "link", text: "Upraviť", onclick: () => { state.workoutEdit = editDraft(workout); render(); } })),
+    ...(editing ? [workoutEditor(workout)] : rows));
   return pane;
+}
+// Sets as fields: a wrong weight or count is fixed here, a set added or taken away.
+function workoutEditor(workout) {
+  const draft = state.workoutEdit;
+  const change = (act) => { act(); render(); };
+  const field = (set, key, valid, label, extra) => h("input", { type: "text", value: set[key], "aria-label": label,
+    "aria-invalid": String(!valid(key === "kg" ? kgValue(set[key]) : repsValue(set[key]))), ...extra,
+    oninput: (e) => { set[key] = e.target.value; e.target.setAttribute("aria-invalid", String(!valid(key === "kg" ? kgValue(set.kg) : repsValue(set.reps)))); } });
+  const box = h("div", { class: "set-editor" },
+    h("p", { class: "note keep", text: "Prázdna váha znamená vlastnú váhu. Zmenu uložíš tlačidlom dole." }));
+  let inSuperset = false;
+  for (const e of draft.exercises) {
+    if (e.superset && !inSuperset) box.append(h("div", { class: "ex-tag", text: "Superset" }));
+    inSuperset = e.superset;
+    box.append(h("div", { class: "ex-name", text: e.name }));
+    e.sets.forEach((set, i) => {
+      const label = `${e.name}, séria ${i + 1}`;
+      const remove = e.sets.length > 1
+        ? h("button", { type: "button", class: "link remove", text: "✕", "aria-label": `Odstrániť: ${label}`, onclick: () => change(() => e.sets.splice(i, 1)) })
+        : h("span");
+      box.append(set.text
+        ? h("div", { class: "set-row" }, h("span", { class: "n", text: `${i + 1}.` }), h("span", { class: "text", text: set.text }), remove)
+        : h("div", { class: "set-row" }, h("span", { class: "n", text: `${i + 1}.` }),
+          field(set, "reps", validReps, `${label}: opakovania`, { inputmode: "numeric" }),
+          h("span", { class: "x", text: "×" }),
+          field(set, "kg", validKg, `${label}: váha v kg`, { inputmode: "decimal", placeholder: "vlastná" }),
+          h("span", { class: "unit", text: set.perSide ? "kg / strana" : "kg" }), remove));
+    });
+    box.append(h("button", { type: "button", class: "link add", text: "+ séria", "aria-label": `Pridať sériu: ${e.name}`,
+      onclick: () => change(() => e.sets.push({ ...e.sets.at(-1) })) }));
+  }
+  if (draft.error) box.append(h("p", { class: "write-error", text: draft.error }));
+  box.append(h("div", { class: "week-actions" },
+    h("button", { type: "button", class: "primary", text: "Uložiť opravu", onclick: () => saveWorkoutEdit(workout.id) }),
+    h("button", { type: "button", class: "link", text: "Zrušiť", onclick: () => change(() => { state.workoutEdit = null; }) }),
+    workout.edited ? h("button", { type: "button", class: "link", text: "Vrátiť pôvodný zápis zo Stravy", onclick: () => restoreWorkout(workout.id) }) : null));
+  return box;
 }
 function exercisePane(entry) {
   const sessions = entry.sessions;
