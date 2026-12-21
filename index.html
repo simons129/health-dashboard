@@ -210,6 +210,7 @@ nav.tabs a[aria-current=page] { color: var(--ink); border-bottom-color: var(--in
 .trend .main { min-width: 0; flex: 1; }
 .trend .title { font-weight: 600; font-size: 13.5px; }
 .trend .sub { color: var(--ink-2); font-size: 12.5px; }
+.trend .sub.soon { color: var(--ink); font-weight: 600; }
 .trend .pct { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trend svg { flex: none; width: 56px; height: 24px; }
 .calendar { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
@@ -2115,9 +2116,13 @@ function calendarView() {
 }
 // Strength index: every exercise starts at 100 on its first session and follows its estimated 1RM
 // from session to session. A jump of more than 30 % between two sessions is another machine or a
-// logging slip, the index carries on from where it was instead. On a day an exercise counts with its
-// best of the last six weeks, and the index is the median of all exercises done regularly, so one odd
-// exercise cannot pull it. Upper and lower body and each muscle group are medians of their exercises.
+// logging slip, the exercise carries on from where it was instead. On a day an exercise counts with
+// its best of the last six weeks. The index is chained day by day: it moves by the average change
+// (geometric mean) of the exercises it can compare, each against its own value when it last moved
+// the index. So an exercise that starts or drops out changes nothing by itself, and one that comes
+// back after a pause brings the change since it was last done. A step needs three exercises to
+// compare, until then they keep their old values, so a lone exercise cannot swing it. Upper and
+// lower body and each muscle group are chained the same way over their own exercises.
 const INDEX_WINDOW_DAYS = 42;
 const INDEX_GAIN_DAYS = [[7, "7 dní"], [30, "30 dní"], [90, "90 dní"], [365, "Rok"]];
 const INDEX_MIN_SESSIONS = 4;
@@ -2125,12 +2130,13 @@ const INDEX_MIN_EXERCISES = 3;
 const INDEX_JUMP = 1 + SUSPICIOUS_CHANGE / 100;
 const UPPER_MUSCLES = new Set(["Triceps", "Biceps", "Ramená", "Chrbát", "Hrudník"]);
 function strengthIndex(index) {
-  const exercises = [];
+  const exercises = [], pending = [];
   for (const entry of index.values()) {
     const best = new Map();
     for (const p of entry.sessions) if (p.orm > 0) best.set(p.workout.day, Math.max(best.get(p.workout.day) ?? 0, p.orm));
     const days = [...best.keys()].sort();
-    if (days.length < INDEX_MIN_SESSIONS) continue;
+    if (!days.length) continue;
+    if (days.length < INDEX_MIN_SESSIONS) { pending.push({ name: entry.name, sessions: days.length, last: days.at(-1) }); continue; }
     let value = 100, previous = best.get(days[0]);
     const points = days.map((day, i) => {
       const orm = best.get(day);
@@ -2144,50 +2150,78 @@ function strengthIndex(index) {
     const muscle = muscleOf(entry.name);
     exercises.push({ name: entry.name, muscle, region: muscle === "Nohy" ? "lower" : UPPER_MUSCLES.has(muscle) ? "upper" : null, points });
   }
-  const at = (list, day) => {
-    const since = addDays(day, -INDEX_WINDOW_DAYS);
-    const values = list.map((e) => Math.max(-Infinity, ...e.points.filter((p) => p.day > since && p.day <= day).map((p) => p.value))).filter(Number.isFinite);
-    return values.length >= INDEX_MIN_EXERCISES ? median(values) : null;
-  };
   const first = exercises.flatMap((e) => e.points.map((p) => p.day)).sort()[0];
   if (!first) return null;
   const today = localDay(new Date());
+  const span = daysBetween(first, today);
+  // Each exercise's value on every day since the first: its best of the window, null outside it.
+  for (const e of exercises) {
+    e.daily = new Array(span + 1).fill(null);
+    for (const p of e.points) {
+      const from = daysBetween(first, p.day);
+      for (let i = from; i < from + INDEX_WINDOW_DAYS && i <= span; i++) e.daily[i] = Math.max(e.daily[i] ?? 0, p.value);
+    }
+  }
+  const chain = (list, min) => {
+    const kept = list.map(() => null), out = [];
+    let level = null;
+    for (let i = 0; i <= span; i++) {
+      const active = list.flatMap((e, j) => (e.daily[i] == null ? [] : [j]));
+      const value = (j) => list[j].daily[i];
+      if (level == null) {
+        for (const j of active) kept[j] = value(j);
+        if (active.length >= min) level = Math.exp(mean(active.map((j) => Math.log(value(j)))));
+      } else {
+        const matched = active.filter((j) => kept[j] != null);
+        if (matched.length >= min) {
+          level *= Math.exp(mean(matched.map((j) => Math.log(value(j) / kept[j]))));
+          for (const j of matched) kept[j] = value(j);
+        }
+        for (const j of active) if (kept[j] == null) kept[j] = value(j);
+      }
+      out.push(active.length >= min ? level : null);
+    }
+    return out;
+  };
+  const at = (values, day) => values[daysBetween(first, day)] ?? null;
+  const groups = {
+    all: chain(exercises, INDEX_MIN_EXERCISES),
+    upper: chain(exercises.filter((e) => e.region === "upper"), INDEX_MIN_EXERCISES),
+    lower: chain(exercises.filter((e) => e.region === "lower"), INDEX_MIN_EXERCISES),
+  };
   const days = [];
   for (let day = first; day < today; day = addDays(day, 7)) days.push(day);
   days.push(today);
-  const groups = { all: exercises, upper: exercises.filter((e) => e.region === "upper"), lower: exercises.filter((e) => e.region === "lower") };
   const series = days.map((day) => ({ day, all: at(groups.all, day), upper: at(groups.upper, day), lower: at(groups.lower, day) }));
   const ago = addDays(today, -28);
   const muscles = MUSCLES.map(([name]) => {
-    const list = exercises.filter((e) => e.muscle === name);
-    const pick = (day) => { const since = addDays(day, -INDEX_WINDOW_DAYS); const v = list.map((e) => Math.max(-Infinity, ...e.points.filter((p) => p.day > since && p.day <= day).map((p) => p.value))).filter(Number.isFinite); return v.length ? median(v) : null; };
-    return { name, now: pick(today), before: pick(ago), count: list.length };
+    const values = chain(exercises.filter((e) => e.muscle === name), 1);
+    return { name, now: values[span], before: at(values, ago) };
   }).filter((m) => m.now != null).sort((a, b) => b.now - a.now);
   // How much stronger against a day back, in percent. Before the first data the comparison starts
   // at the first day the group had an index.
-  const gains = INDEX_GAIN_DAYS.map(([days, label]) => {
-    const back = addDays(today, -days);
-    return { label, values: Object.fromEntries(Object.entries(groups).map(([key, list]) => {
-      const now = at(list, today);
-      let then = at(list, back), since = null;
-      if (then == null) {
-        const first = series.find((d) => d[key] != null && d.day >= back);
-        if (first && first.day < today) { then = first[key]; since = first.day; }
-      }
-      return [key, now != null && then ? { pct: (now / then - 1) * 100, since } : null];
-    })) };
-  });
-  return { series, muscles, gains, exercises: exercises.length, now: at(groups.all, today), before: at(groups.all, ago) };
+  const gains = INDEX_GAIN_DAYS.map(([back, label]) => ({ label, values: Object.fromEntries(Object.entries(groups).map(([key, values]) => {
+    let i = Math.max(span - back, 0);
+    while (i < span && values[i] == null) i++;
+    const now = values[span], then = i < span ? values[i] : null;
+    return [key, now != null && then ? { pct: (now / then - 1) * 100, since: i > span - back ? addDays(first, i) : null } : null];
+  })) }));
+  // Every exercise that counts or counted, when it last did and when it drops out of the window.
+  const members = exercises.map((e) => ({ name: e.name, value: e.points.at(-1).value, now: e.daily[span], last: e.points.at(-1).day, out: addDays(e.points.at(-1).day, INDEX_WINDOW_DAYS) }));
+  return {
+    series, muscles, gains, members,
+    pending: pending.filter((p) => p.last > addDays(today, -INDEX_WINDOW_DAYS)).sort((a, b) => b.sessions - a.sessions || b.last.localeCompare(a.last)),
+    exercises: members.filter((m) => m.now != null).length, now: groups.all[span], before: at(groups.all, ago),
+  };
 }
-function strengthIndexCard(index) {
-  const result = strengthIndex(index);
+function strengthIndexCard(result) {
   const card = h("section", { class: "card" });
   if (!result?.now) return card.append(h("h2", { text: "Silový index" }), h("div", { class: "empty", text: "Zatiaľ málo tréningov na index." })), card;
   const change = result.before ? result.now - result.before : null;
   const signedNum = (v) => { const r = Math.round(v); return `${r > 0 ? "+" : r < 0 ? "−" : ""}${num(Math.abs(r))}`; };
   card.append(h("div", { class: "card-head" },
     h("div", {}, h("h2", { text: "Silový index" }),
-      h("p", { class: "note", text: `100 je tvoja úroveň pri prvom tréningu každého cviku. Každý cvik sa ráta najlepším odhadom 1RM za 6 týždňov, index je medián z ${result.exercises} cvikov, ktoré robíš pravidelne. Skok nad ${SUSPICIOUS_CHANGE} % medzi dvoma tréningmi je iný stroj a nepočíta sa ako zlepšenie.` })),
+      h("p", { class: "note", text: `100 je tvoja úroveň pri prvom tréningu každého cviku. Každý cvik sa ráta najlepším odhadom 1RM za 6 týždňov a index sa posúva o priemernú zmenu cvikov, ktoré robíš (teraz ${result.exercises}). Nový ani vynechaný cvik ho preto nepohne a cvik, ktorý sa vráti, prinesie zmenu od posledného tréningu. Skok nad ${SUSPICIOUS_CHANGE} % medzi dvoma tréningmi je iný stroj a nepočíta sa ako zlepšenie.` })),
     h("div", { class: "latest" }, h("b", { text: num(result.now) }), h("span", { text: change == null ? "dnes" : `${signedNum(change)} za 4 týždne` }))));
   const list = result.series;
   const start = list[0].day, today = list[list.length - 1].day;
@@ -2218,8 +2252,33 @@ function strengthIndexCard(index) {
       list.slice().reverse().map((d) => [fullDate(d.day), ...lines.map(([key]) => (d[key] == null ? "–" : num(d[key])))])));
   return card;
 }
+// Which exercises the index compares now and when each drops out unless done again, soonest first,
+// then those close to counting and those that just left. Joining or leaving no longer moves the
+// index, the list is there to see what is going on and to plan by.
+function indexMembersCard(result) {
+  const today = localDay(new Date());
+  const counted = result.members.filter((m) => m.now != null).sort((a, b) => a.out.localeCompare(b.out) || a.name.localeCompare(b.name));
+  const gone = result.members.filter((m) => m.now == null && m.out > addDays(today, -28)).sort((a, b) => b.out.localeCompare(a.out));
+  const row = (name, sub, right, soon) => h("a", { class: "trend", href: exerciseHref(name) },
+    h("div", { class: "main" }, h("div", { class: "title", text: name }), h("div", { class: soon ? "sub soon" : "sub", text: sub })),
+    h("div", { class: "pct", text: right }));
+  const rows = counted.map((m) => {
+    const left = daysBetween(today, m.out);
+    return row(m.name, `naposledy ${shortDate(m.last)} · ${left <= 7 ? `vypadne o ${plural(left, "deň", "dni", "dní")}` : `vypadne ${shortDate(m.out)}`}`, num(m.now), left <= 7);
+  });
+  const card = h("section", { class: "card" }, h("h2", { text: `Cviky v indexe (${counted.length})` }),
+    h("p", { class: "note keep", text: `Cvik sa ráta od ${INDEX_MIN_SESSIONS}. tréningu a vypadne, keď ho 6 týždňov nezopakuješ. Index sa pritom nepohne, posúva ho len zmena cvikov, ktoré robíš. Číslo je index cviku, 100 je jeho prvý tréning.` }));
+  if (!rows.length) card.append(h("div", { class: "empty", text: "Teraz sa nepočíta žiadny cvik." }));
+  card.append(...rows.slice(0, SHORT_LIST), moreList(rows.slice(SHORT_LIST)));
+  const pending = result.pending.map((p) => row(p.name, `${plural(p.sessions, "tréning", "tréningy", "tréningov")} z ${INDEX_MIN_SESSIONS} · naposledy ${shortDate(p.last)}`, `ešte ${INDEX_MIN_SESSIONS - p.sessions}`));
+  if (pending.length) card.append(h("div", { class: "group-head", text: "Pribudnú" }), ...pending.slice(0, SHORT_LIST), moreList(pending.slice(SHORT_LIST)));
+  if (gone.length) card.append(h("div", { class: "group-head", text: "Nedávno vypadli" }),
+    ...gone.map((m) => row(m.name, `vypadol ${shortDate(m.out)} · naposledy ${shortDate(m.last)}`, num(m.value))));
+  return card;
+}
 function progressView(index) {
   const { rows, skipped } = exerciseTrends(index);
+  const result = strengthIndex(index);
   const odd = rows.filter((r) => Math.abs(r.change) > SUSPICIOUS_CHANGE);
   const real = rows.filter((r) => !odd.includes(r));
   const up = real.filter((r) => r.change >= TREND_THRESHOLD).sort((a, b) => b.change - a.change);
@@ -2227,7 +2286,8 @@ function progressView(index) {
   const flat = real.filter((r) => Math.abs(r.change) < TREND_THRESHOLD).sort((a, b) => b.weeksFlat - a.weeksFlat);
   return [
     aiBlock("strength", null, "Zhodnotiť progres"),
-    strengthIndexCard(index),
+    strengthIndexCard(result),
+    result ? indexMembersCard(result) : null,
     h("div", { class: "grid3" },
       trendGroup("Rastie", `O ${num(TREND_THRESHOLD, 1)} % a viac`, up),
       trendGroup("Stojí", `Zmena do ${num(TREND_THRESHOLD, 1)} %`, flat, true),
