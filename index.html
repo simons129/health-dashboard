@@ -114,6 +114,7 @@ nav.tabs a[aria-current=page] { color: var(--ink); border-bottom-color: var(--in
 .sila .list { position: sticky; top: 10px; padding: 10px; }
 .sila .list input { width: 100%; margin-bottom: 8px; }
 .rows { max-height: calc(100vh - 150px); overflow-y: auto; }
+.list-count { margin: 2px 8px 6px; }
 .row { display: flex; gap: 10px; align-items: center; padding: 9px 8px; border-radius: 7px; color: inherit; text-decoration: none; }
 .row:hover { background: var(--wash); }
 .row[aria-current=true] { background: var(--wash); box-shadow: inset 3px 0 0 var(--hrv); }
@@ -867,15 +868,53 @@ async function api(path) {
 }
 
 /* Data */
+// Before Motra, strength was only recorded on the Apple Watch. Those workouts come from Apple Health
+// with their time and no exercises. Strava and Motra write their own workouts to Apple Health too,
+// those are already here from Strava, and a few minutes is a workout started by mistake.
+const WATCH_STRENGTH = ["traditional_strength_training", "functional_strength_training"];
+const WATCH_MIN_SECONDS = 10 * 60;
+let watchLoad = null;
+function watchStrength() {
+  if (!watchLoad || Date.now() - watchLoad.at > 60e3) {
+    watchLoad = { at: Date.now(), list: Promise.all(WATCH_STRENGTH.map((type) => api(`/api/apple_exercise?filter.type=${type}&sort=start_time&order=asc&limit=1000`)))
+      .then((pages) => pages.flatMap((r) => r?.items ?? []).map((d) => d.data)
+        .filter((e) => !/strava|motra/i.test(e.source ?? "") && e.duration_seconds >= WATCH_MIN_SECONDS).map(watchActivity))
+      .catch(() => []) };
+  }
+  return watchLoad.list;
+}
+// The same shape as a Strava activity, so the calendar, the load and the counts take it as it is.
+function watchActivity(e) {
+  const start = new Date(e.start_time);
+  const iso = (date) => `${date.toISOString().slice(0, 19)}Z`;
+  return { id: `watch-${e.uuid}`, name: "Apple Watch", type: "WeightTraining", sport_type: "WeightTraining",
+    start_date: iso(start), start_date_local: iso(new Date(start.getTime() - start.getTimezoneOffset() * 60000)),
+    elapsed_time: e.duration_seconds, moving_time: e.duration_seconds, distance: 0, total_elevation_gain: 0, average_speed: 0,
+    has_heartrate: false, manual: true, device_name: "Apple Watch", watch: true };
+}
+// Watch workouts no Strava strength workout overlaps, added to a list in its order.
+function withWatch(strava, watch, order = "desc") {
+  const end = (a) => Date.parse(a.start_date) + a.elapsed_time * 1000;
+  const lifting = strava.filter((a) => a.sport_type === "WeightTraining" && !a.watch);
+  const extra = watch.filter((w) => !lifting.some((a) => Date.parse(a.start_date) < end(w) && Date.parse(w.start_date) < end(a)));
+  const sign = order === "desc" ? -1 : 1;
+  return [...strava.filter((a) => !a.watch), ...extra].sort((a, b) => sign * a.start_date.localeCompare(b.start_date));
+}
+function watchWorkout(a) {
+  const minutes = Math.round(a.elapsed_time / 60);
+  return { id: String(a.id), day: a.start_date_local.slice(0, 10), region: "Silový tréning", title: "Apple Watch",
+    time: minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`, volume: 0, sets: 0, exercises: [], edited: false, watch: true };
+}
 async function loadTrend() {
   const from = [addDays(localDay(new Date()), -(Math.max(state.range * 2, state.range + NORMAL_DAYS) - 1)), addDays(state.day, -(NORMAL_DAYS + BODY_DAY_TREND))].sort()[0];
   const list = (collection) =>
     api(`/api/${collection}?gte.day=${from}&sort=day&order=asc&limit=1000&omit=samples`).then((r) => r.items.map((d) => d.data));
-  const [hrv, strava] = await Promise.all([
+  const [hrv, strava, watch] = await Promise.all([
     list("apple_heart_rate_variability"),
     api(`/api/strava_activities?gte.start_date_local=${from}&sort=start_date&order=desc&limit=1000&omit=map`).then((r) => r.items.map((d) => d.data)),
+    watchStrength(),
   ]);
-  state.trend = { hrv, strava };
+  state.trend = { hrv, strava: withWatch(strava, watch.filter((a) => a.start_date_local >= from)) };
 }
 async function loadDay() {
   const items = (path) => api(path).then((r) => r.items.map((d) => d.data));
@@ -938,14 +977,17 @@ async function loadReadiness() {
   const span = readinessSpan();
   const from = addDays(localDay(new Date()), -(span + READINESS_WARMUP));
   const items = (path) => api(path).then((r) => r.items.map((d) => d.data));
-  const [hrv, resting, strava, workouts, activities] = await Promise.all([
+  const [hrv, resting, stravaOnly, workouts, stravaAll, watch] = await Promise.all([
     items(`/api/apple_heart_rate_variability?gte.day=${from}&sort=day&order=asc&limit=1000`),
     items(`/api/apple_resting_heart_rate?gte.day=${from}&sort=day&order=asc&limit=1000`),
     items(`/api/strava_activities?gte.start_date_local=${from}&sort=start_date&order=asc&limit=1000&omit=map`),
     api("/api/strava_strength?sort=start_date&order=desc&limit=1000").then((r) => r.items.map(parseWorkout)),
     items("/api/strava_activities?sort=start_date&order=desc&limit=1000&omit=map"),
+    watchStrength(),
   ]);
-  state.workouts = workouts;
+  const activities = withWatch(stravaAll, watch);
+  const strava = withWatch(stravaOnly, watch.filter((a) => a.start_date_local >= from), "asc");
+  state.workouts = [...workouts, ...activities.filter((a) => a.watch).map(watchWorkout)].sort((a, b) => b.day.localeCompare(a.day));
   state.activities = activities;
   const signals = bodySignals(hrv, resting, strava);
   state.readiness = readinessSeries(from, signals, strava, span);
@@ -1510,7 +1552,8 @@ function planCard(index) {
   const score = planned ? plannedScore(planned) : best.score;
   // Readiness and recovery of today say nothing about a workout planned for later.
   const hold = planned && !plannedToday ? false : recoveryIsLow() || score < 90 || (trainedToday && !planned);
-  const template = state.workouts.find((w) => w.region === label) ?? state.workouts.find((w) => w.region === "Celé telo") ?? state.workouts[0];
+  const logged = state.workouts.filter((w) => w.exercises.length);
+  const template = logged.find((w) => w.region === label) ?? logged.find((w) => w.region === "Celé telo") ?? logged[0] ?? state.workouts[0];
   const title = plannedToday ? `Plán na dnes: ${label}`
     : planned ? `Ďalší tréning, ${dayLabel(planned.day)}: ${label}`
     : trainedToday ? `Ďalší tréning: ${label}`
@@ -1700,7 +1743,7 @@ function workoutRow(w, active) {
   return h("a", { class: "row", href: workoutHref(w.id), "aria-current": String(active) },
     mark(REGION_MARKS[w.region] ?? "🏋️", "strength"),
     h("div", { class: "main" }, h("div", { class: "title", text: w.region }),
-      h("div", { class: "sub", text: `${shortDate(w.day)} · ${w.sets} sérií · ${num(w.volume / 1000, 1)} t` })),
+      h("div", { class: "sub", text: w.watch ? `${shortDate(w.day)} · ${w.time} · Apple Watch` : `${shortDate(w.day)} · ${w.sets} sérií · ${num(w.volume / 1000, 1)} t` })),
     h("span", { class: "chev", text: "›", "aria-hidden": "true" }));
 }
 function exerciseRow(entry, active) {
@@ -1735,8 +1778,9 @@ const setsText = (sets) => {
   return groups.map((g) => (g.count > 1 ? `${g.count}× ${g.label}` : g.label)).join(", ");
 };
 function workoutPane(workout, index) {
+  if (workout.watch) return watchPane(workout);
   // The last workout of the same part before this one.
-  const previous = state.workouts.find((w) => w.region === workout.region && w.day < workout.day);
+  const previous = state.workouts.find((w) => w.region === workout.region && w.day < workout.day && !w.watch);
   const activity = state.activities.find((a) => String(a.id) === workout.id);
   const volumeDiff = previous ? (workout.volume - previous.volume) / 1000 : null;
   const factWith = (label, value, unit, delta) => { const el = fact(label, value, unit); if (delta) el.append(h("div", { class: "delta", text: delta })); return el; };
@@ -1808,6 +1852,16 @@ function workoutPane(workout, index) {
     editing ? null : h("button", { type: "button", class: "link", text: "Upraviť", onclick: () => { state.workoutEdit = editDraft(workout); render(); } })),
     ...(editing ? [workoutEditor(workout)] : rows));
   return pane;
+}
+// Recorded only on the watch: when and how long, no exercises to show.
+function watchPane(workout) {
+  return h("section", { class: "card detail" }, backLink("#/sila/treningy", "Tréningy"),
+    h("h2", { text: workout.region }),
+    h("p", { class: "note keep", text: `${fullDate(workout.day)} · Apple Watch` }),
+    h("div", { class: "facts" }, fact("Čas", workout.time)),
+    contextRow(workout.day, ["WeightTraining"], workout.id),
+    feelForm(workout.id, workout.day, "WeightTraining"),
+    h("p", { class: "note keep", text: "Zaznamenané len na hodinkách, preto bez cvikov a sérií." }));
 }
 // Sets as fields: a wrong weight or count is fixed here, a set added or taken away.
 function workoutEditor(workout) {
@@ -2002,8 +2056,9 @@ function dayPanel(day, list, { sheet = false, opening = false } = {}) {
     const body = [h("div", { class: "title", text: `${mark} ${label}` }), h("div", { class: "sub", text: a.name }), h("div", { class: "sub", text: facts })];
     const sportKey = Object.entries(SPORTS).find(([, item]) => item.types.includes(a.sport_type))?.[0];
     const href = workout ? workoutHref(workout.id) : sportKey ? `#/vytrvalost/${sportKey}/${a.id}` : null;
-    card.append(href ? h("a", { class: "visit", href }, ...body) : h("div", { class: "visit" }, ...body),
-      workout ? aiBlock("workout", workout.id, "Zhodnotiť tréning") : aiBlock("activity", String(a.id), "Zhodnotiť tréning"));
+    card.append(href ? h("a", { class: "visit", href }, ...body) : h("div", { class: "visit" }, ...body));
+    // The coach knows nothing of a workout recorded only on the watch.
+    if (!workout?.watch) card.append(workout ? aiBlock("workout", workout.id, "Zhodnotiť tréning") : aiBlock("activity", String(a.id), "Zhodnotiť tréning"));
   }
   card.append(h("a", { class: "more", href: "#/telo", text: "Tep a HRV v tento deň ›", onclick: () => { state.day = day; state.bodyDay = true; Promise.all([loadDay(), loadTrend()]).then(render); } }));
   return card;
@@ -3157,7 +3212,7 @@ function daySessions(day) {
     const sport = types.find(([, item]) => item.types.includes(a.sport_type))?.[0];
     if (!sport) continue;
     const workout = sport === "sila" ? state.workouts.find((w) => w.id === String(a.id)) : null;
-    sportOf(sport, workout?.region === "Celé telo" ? ["upper", "lower"] : [workout?.region === "Spodná časť" ? "lower" : "upper"]);
+    sportOf(sport, workout?.region === "Celé telo" || workout?.watch ? ["upper", "lower"] : [workout?.region === "Spodná časť" ? "lower" : "upper"]);
   }
   for (const plan of plansOn(day).filter((x) => !planDone(x))) {
     if (day < localDay(new Date())) continue;
@@ -4062,7 +4117,7 @@ function lastWorkoutCard() {
     h("div", {}, h("h2", { text: `Posledný tréning: ${title}` }), h("p", { class: "note keep", text: `${dayName(day)} · ${a.name}` }))));
 
   if (workout) {
-    card.append(h("div", { class: "facts" }, fact("Čas", hours(duration(a))), fact("Série", String(workout.sets)), fact("Objem", num(workout.volume / 1000, 1), "t"), fact("Námaha", effortText(a)),
+    card.append(h("div", { class: "facts" }, fact("Čas", hours(duration(a))), workout.watch ? null : fact("Série", String(workout.sets)), workout.watch ? null : fact("Objem", num(workout.volume / 1000, 1), "t"), fact("Námaha", effortText(a)),
       a.average_heartrate ? fact("Tep", num(a.average_heartrate), "bpm") : null));
     const index = exerciseIndex();
     for (const e of workout.exercises.slice(0, LAST_EXERCISES)) {
@@ -4382,7 +4437,10 @@ function strengthView() {
       const term = state.search.toLowerCase();
       list.querySelectorAll(".row").forEach((row) => { row.hidden = !row.dataset.name.includes(term); });
     } }) : null;
-  const aside = h("aside", { class: "card list" }, search, list);
+  const first = state.workouts.at(-1).day;
+  const count = showExercises ? null : h("p", { class: "note keep list-count",
+    text: `${plural(state.workouts.length, "tréning", "tréningy", "tréningov")} od ${shortDate(first)} ${first.slice(0, 4)}` });
+  const aside = h("aside", { class: "card list" }, search, count, list);
   const detail = entry ? exercisePane(entry) : workoutPane(workout ?? state.workouts[0], index);
   return [strengthNav(showExercises ? "cviky" : "treningy"), h("div", { class: "sila", "data-detail": String(hasDetail) }, aside, detail)];
 }
@@ -4485,7 +4543,7 @@ function dayEvents() {
   const strava = state.activities.filter((a) => a.start_date_local.slice(0, 10) === state.day).map((a) => {
     const from = minuteOf(a.start_date);
     const workout = a.sport_type === "WeightTraining" ? state.workouts.find((w) => w.id === String(a.id)) : null;
-    const mark = workout ? REGION_MARKS[workout.region] : ACTIVITY_ICONS[a.sport_type] ?? "•";
+    const mark = workout ? REGION_MARKS[workout.region] ?? "🏋️" : ACTIVITY_ICONS[a.sport_type] ?? "•";
     return { from, to: from + a.elapsed_time / 60, short: mark, label: workout?.region ?? SPORT_NAMES[a.sport_type] ?? a.sport_type };
   });
   // Strava and Motra write their workouts to Apple Health too, those are already in the list.
