@@ -492,6 +492,12 @@ nav.tabs::-webkit-scrollbar { display: none; }
 .ring-dial svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring-dial b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 25px; font-weight: 680; }
 .ring .name { font-size: 13px; font-weight: 600; }
+.recovery-today { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; }
+.recovery-today .ring-dial { flex: none; width: 66px; height: 66px; margin: 0; }
+.recovery-today .ring-dial b { font-size: 21px; }
+.recovery-today .main { flex: 1; min-width: 0; }
+.recovery-today h2 { margin: 0 0 2px; }
+.recovery-today .sub { color: var(--ink-2); font-size: 13px; }
 /* Motion only when a page opens: the content rises in, the rings fill, the opened body chart fades
    in. Renders on the same page (new data, a tap) stay still. */
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
@@ -1032,8 +1038,8 @@ const clamp = (v) => Math.max(0, Math.min(100, v));
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const spread = (values, m) => Math.sqrt(mean(values.map((v) => (v - m) ** 2))) || 1;
 
-// Distance of the last recentDays from the personal baseline of the 60 days before them.
-function baselineZ(series, day, recentDays) {
+// The usual value of the 60 days before the last recentDays, and how far those days are from it.
+function baseline(series, day, recentDays) {
   const pick = (lo, hi) => {
     const out = [];
     for (let i = lo; i <= hi; i++) {
@@ -1045,7 +1051,7 @@ function baselineZ(series, day, recentDays) {
   const recent = pick(0, recentDays - 1), base = pick(recentDays, recentDays + 59);
   if (recent.length < Math.ceil(recentDays / 2) || base.length < 14) return null;
   const m = mean(base);
-  return (median(recent) - m) / spread(base, m);
+  return { usual: m, z: (median(recent) - m) / spread(base, m) };
 }
 
 function bodySignals(hrv, resting, strava) {
@@ -1064,7 +1070,7 @@ function bodySignals(hrv, resting, strava) {
 }
 
 function bodyScore(signals, day, recentDays) {
-  const hrvZ = baselineZ(signals.calmHrv, day, recentDays), restZ = baselineZ(signals.rest, day, recentDays);
+  const hrvZ = baseline(signals.calmHrv, day, recentDays)?.z, restZ = baseline(signals.rest, day, recentDays)?.z;
   const values = [hrvZ, restZ == null ? null : -restZ].filter((z) => z != null);
   return values.length ? clamp(50 + 25 * mean(values)) : null;
 }
@@ -1129,7 +1135,9 @@ function recoverySeries(signals, span = READINESS_DAYS) {
   for (let back = span - 1; back >= 0; back--) {
     const day = addDays(today, -back);
     const score = signals.calmHrv.has(day) ? bodyScore(signals, day, 1) : null;
-    if (score != null) series.push({ day, score: Math.round(score), hrv: Math.exp(signals.calmHrv.get(day)) });
+    if (score == null) continue;
+    const hrv = baseline(signals.calmHrv, day, 1), rest = baseline(signals.rest, day, 1);
+    series.push({ day, score: Math.round(score), hrv: Math.exp(signals.calmHrv.get(day)), hrvUsual: hrv && Math.exp(hrv.usual), rest: rest && signals.rest.get(day), restUsual: rest?.usual });
   }
   return series;
 }
@@ -1560,8 +1568,18 @@ function weightStep(entry) {
   });
   return [...seen].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0]?.[0] ?? minimum;
 }
+// Sets in a row at the same weight belong together, so a lighter set never reads as done at the top weight.
+function setGroups(sets) {
+  const groups = [];
+  for (const set of sets) {
+    if (groups.length && groups.at(-1).kg === set.kg) groups.at(-1).reps.push(set.reps);
+    else groups.push({ kg: set.kg, reps: [set.reps] });
+  }
+  return groups;
+}
 // The agreed rule: all working sets at the top of the rep range earn a heavier weight,
-// otherwise the weight stays and the weakest set gets one more rep.
+// otherwise the weight stays and the weakest set gets one more rep. The other sets keep theirs, one
+// number for all of them would ask for less than last time.
 function exerciseTarget(entry, hold) {
   const last = entry.sessions[entry.sessions.length - 1];
   const counted = last.sets.filter((set) => set.reps != null);
@@ -1569,14 +1587,15 @@ function exerciseTarget(entry, hold) {
   const working = last.top ? counted.filter((set) => set.kg >= last.top.kg * WORKING_SET_SHARE) : counted;
   const ceiling = repCeiling(entry.name);
   const lowest = Math.min(...working.map((set) => set.reps));
-  const previous = `${working.map((set) => set.reps).join("/")}${last.top ? ` × ${kgText(last.top.kg)}` : ""}`;
+  const previous = setGroups(working).map(({ kg, reps }) => `${reps.join("/")}${last.top ? ` × ${kgText(kg)}` : ""}`).join(", ");
   const side = last.top?.perSide ? " / strana" : "";
-  if (!last.top) return { previous, next: `${working.length} × ${hold ? lowest : lowest + 1} opak.`, increase: 0 };
-  if (lowest >= ceiling && !hold) {
+  if (last.top && lowest >= ceiling && !hold) {
     const step = weightStep(entry);
     return { previous, next: `${working.length} × ${ceiling - 2} × ${kgText(last.top.kg + step)}${side}`, increase: step };
   }
-  return { previous, next: `${working.length} × ${hold ? lowest : Math.min(lowest + 1, ceiling)} × ${kgText(last.top.kg)}${side}`, increase: 0 };
+  const goal = working.map((set) => ({ kg: set.kg, reps: hold ? lowest : Math.max(set.reps, lowest + 1) }));
+  const next = setGroups(goal).map(({ kg, reps }) => `${reps.length > 1 && new Set(reps).size === 1 ? `${reps.length} × ${reps[0]}` : reps.join("/")}${last.top ? ` × ${kgText(kg)}` : " opak."}`).join(", ");
+  return { previous, next: `${next}${side}`, increase: 0 };
 }
 function planCard(index) {
   const today = localDay(new Date());
@@ -1586,8 +1605,10 @@ function planCard(index) {
   const plannedToday = planned?.day === today;
   const trainedToday = state.workouts[0]?.day === today;
   const score = planned ? plannedScore(planned) : best.score;
-  // Readiness and recovery of today say nothing about a workout planned for later.
-  const hold = planned && !plannedToday ? false : recoveryIsLow() || score < 90 || (trainedToday && !planned);
+  // Tiredness of today says nothing about a workout for another day: one planned for later, the one
+  // after today's or the one after a rest.
+  const forToday = planned ? plannedToday : !trainedToday && score >= 60;
+  const hold = forToday && (recoveryIsLow() || score < 90);
   const logged = state.workouts.filter((w) => w.exercises.length);
   const template = logged.find((w) => w.region === label) ?? logged.find((w) => w.region === "Celé telo") ?? logged[0] ?? state.workouts[0];
   const title = plannedToday ? `Plán na dnes: ${label}`
@@ -1723,15 +1744,17 @@ const kgText = (kg) => `${num(kg, kg % 1 ? 1 : 0)} kg`;
 const workoutHref = (id) => `#/sila/trening/${id}`;
 const exerciseHref = (name) => `#/sila/cvik/${encodeURIComponent(name)}`;
 
-function ringGauge(label, value, href, sub, limits = [67, 34]) {
+function ringDial(value, limits = [67, 34]) {
   const radius = 35, length = 2 * Math.PI * radius;
   const tone = value == null ? "track" : value >= limits[0] ? "good" : value >= limits[1] ? "warning" : "critical";
   const circle = (attrs) => s("circle", { cx: 42, cy: 42, r: radius, fill: "none", "stroke-width": 9, ...attrs });
   const dial = s("svg", { viewBox: "0 0 84 84", "aria-hidden": "true" }, circle({ stroke: "var(--ring-track)" }),
     value == null ? null : circle({ class: "arc", stroke: `var(--ring-${tone})`, "stroke-linecap": "round", "stroke-dasharray": `${length} ${length}`,
       "stroke-dashoffset": length * (1 - value / 100), style: `--len:${length}` }));
-  return h("a", { class: "ring", href, "aria-label": `${label}: ${value ?? "bez dát"}` },
-    h("div", { class: "ring-dial" }, dial, h("b", { text: value == null ? "–" : String(value) })),
+  return h("div", { class: "ring-dial" }, dial, h("b", { text: value == null ? "–" : String(value) }));
+}
+function ringGauge(label, value, href, sub, limits) {
+  return h("a", { class: "ring", href, "aria-label": `${label}: ${value ?? "bez dát"}` }, ringDial(value, limits),
     h("div", { class: "name", text: label }), sub ? h("div", { class: "sub", text: sub }) : null);
 }
 // The rest of a long list, one tap away. Empty lists leave nothing behind.
@@ -4733,19 +4756,34 @@ function strengthView() {
   const detail = entry ? exercisePane(entry) : workoutPane(workout ?? state.workouts[0], index);
   return [strengthNav(showExercises ? "cviky" : "treningy"), h("div", { class: "sila", "data-detail": String(hasDetail) }, aside, detail)];
 }
+// What the score comes from, beside the usual values.
+function recoveryParts(d) {
+  const part = (label, value, usual, unit) => `${label} ${num(value)}${unit}${usual ? `, bežne ${num(usual)}` : ""}`;
+  return [part("HRV", d.hrv, d.hrvUsual, " ms"), d.rest ? part("Pokojový tep", d.rest, d.restUsual, "") : null].filter(Boolean);
+}
+const recoveryVerdict = (score) => (score >= 67 ? ["good", "✓", "Dobré"] : score >= 34 ? ["warning", "!", "Stredné"] : ["critical", "×", "Nízke"]);
+// Recovery on the home page. A tap opens its trend, not the single day.
+function recoveryToday() {
+  const last = state.recovery.at(-1);
+  if (!last) return null;
+  const now = last.day === localDay(new Date()) ? last : null;
+  const lines = now ? recoveryParts(now) : ["Dnes zatiaľ bez merania HRV", `Naposledy ${last.score}, ${dayName(last.day)}`];
+  return h("section", { class: "card" }, h("a", { class: "recovery-today", href: "#/telo", onclick: () => { state.bodyDay = false; state.bodyOpen = "recovery"; } }, ringDial(now?.score ?? null),
+    h("div", { class: "main" }, h("h2", { text: now ? `Recovery: ${recoveryVerdict(now.score)[2].toLowerCase()}` : "Recovery" }), ...lines.map((text) => h("div", { class: "sub", text }))),
+    h("span", { class: "chev", text: "›", "aria-hidden": "true" })));
+}
 function recoveryCard() {
   const list = state.recovery.filter((d) => d.day >= periods().from);
   const card = h("section", { class: "card" }, h("div", { class: "card-head" }, h("div", {},
     h("h2", { text: "Recovery" }),
-    h("p", { class: "note", text: "HRV dňa oproti tvojim 60 dňom. Bez nočných dát a mení sa počas dňa, jedno číslo neber vážne." }))));
+    h("p", { class: "note", text: "HRV a pokojový tep dňa oproti tvojim 60 dňom. Cez deň sa mení, sleduj hlavne trend." }))));
   if (!list.length) { card.append(h("div", { class: "empty", text: "Zatiaľ nie je dosť meraní HRV." })); return card; }
   const now = list[list.length - 1];
   const isToday = now.day === localDay(new Date());
-  const verdict = now.score >= 67 ? ["good", "✓", "Dobré"] : now.score >= 34 ? ["warning", "!", "Stredné"] : ["critical", "×", "Nízke"];
   card.append(h("div", { class: "readiness" },
     h("div", { class: "score", text: String(now.score) }),
-    h("div", {}, statusBadge(verdict),
-      h("div", { class: "parts", text: `${isToday ? "Dnes" : `Naposledy ${shortDate(now.day)}`}: HRV ${num(now.hrv)} ms` }))));
+    h("div", {}, statusBadge(recoveryVerdict(now.score)),
+      h("div", { class: "parts", text: `${isToday ? "Dnes" : `Naposledy ${shortDate(now.day)}`}: ${recoveryParts(now).join(" · ")}` }))));
   const start = list[0].day;
   const chart = h("div", { class: "chart" });
   card.append(chart);
@@ -5170,7 +5208,7 @@ function tabs(page) {
 // The gear of Lucide icons (ISC licence).
 const GEAR_PATH = "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z";
 // Raise it with a change people would notice, the deploy time below says which build it is.
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
 async function saveJournalSettings(next) {
   try {
     await write("PUT", "/api/settings/journal", next);
@@ -5321,7 +5359,7 @@ function overviewView(page) {
   if (page === "ciele") return [overviewNav(page), goalsCard()];
   if (page === "dennik") return [overviewNav(page), ...journalView()];
   const index = exerciseIndex();
-  return [overviewNav(page), lastWorkoutCard(index), journalCard(), alertsCard(), nextCard(), weekCard(index)].filter(Boolean);
+  return [overviewNav(page), lastWorkoutCard(index), recoveryToday(), journalCard(), alertsCard(), nextCard(), weekCard(index)].filter(Boolean);
 }
 let renderedPage = null;
 function render() {
