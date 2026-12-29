@@ -178,14 +178,6 @@ nav.tabs a[aria-current=page] { color: var(--ink); border-bottom-color: var(--in
 .record .sub { color: var(--ink-2); font-size: 12.5px; }
 .record .value { flex: none; text-align: right; font-size: 13.5px; font-weight: 620; }
 .record .value small { display: block; color: var(--ink-2); font-size: 12px; font-weight: 450; }
-.last-head { display: flex; gap: 10px; align-items: center; }
-.last-head .mark { width: 36px; height: 36px; font-size: 19px; border-radius: 10px; }
-.last-head h2 { margin: 0; }
-.last-head .note { margin: 0; }
-.last-ex { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--grid); }
-.last-ex .title { font-weight: 600; font-size: 13.5px; }
-.last-ex .sets { margin-top: 3px; }
-.last-ex .badge { flex: none; font-size: 12px; color: var(--ink-2); }
 .swim-part { padding: 10px 0; border-top: 1px solid var(--grid); }
 .swim-part .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .swim-part .title { font-weight: 650; font-size: 15px; }
@@ -323,19 +315,17 @@ nav.tabs a[aria-current=page] { color: var(--ink); border-bottom-color: var(--in
 .ai-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--hrv); animation: ai-dot 1.2s ease-in-out infinite; }
 .ai-dots i:nth-child(2) { animation-delay: .15s; }
 .ai-dots i:nth-child(3) { animation-delay: .3s; }
-.ai-thinking .skel { height: 10px; border-radius: 5px; margin-top: 10px; background: linear-gradient(90deg, var(--wash) 20%, var(--grid) 50%, var(--wash) 80%); background-size: 250% 100%; animation: ai-shimmer 1.6s linear infinite; }
+.ai-thinking .skel, .summary-skel .skel { height: 10px; border-radius: 5px; margin-top: 10px; background: linear-gradient(90deg, var(--wash) 20%, var(--grid) 50%, var(--wash) 80%); background-size: 250% 100%; animation: ai-shimmer 1.6s linear infinite; }
 .ai-progress { height: 3px; border-radius: 2px; background: var(--wash); margin-top: 14px; overflow: hidden; }
 .ai-progress i { display: block; height: 100%; background: var(--hrv); transform-origin: left; animation: ai-fill var(--duration) cubic-bezier(.15,.6,.3,1) var(--delay) forwards; transform: scaleX(0); }
 .ai-text.arrived, .summary.arrived { animation: fade-in .5s ease-out; }
 .summary.updating { animation: ai-pulse 1.8s ease-in-out infinite; }
-.hero-skel { margin: 14px 0 4px; }
-.hero-skel .skel { height: 11px; border-radius: 6px; margin-top: 9px; background: linear-gradient(90deg, rgba(255,255,255,.1) 20%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.1) 80%); background-size: 250% 100%; animation: ai-shimmer 1.6s linear infinite; }
 @keyframes ai-dot { 0%, 80%, 100% { transform: scale(.55); opacity: .35; } 40% { transform: scale(1); opacity: 1; } }
 @keyframes ai-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes ai-fill { to { transform: scaleX(.96); } }
 @keyframes ai-pulse { 0%, 100% { opacity: .75; } 50% { opacity: .4; } }
 @media (prefers-reduced-motion: reduce) {
-  .ai-dots i, .ai-thinking .skel, .hero-skel .skel, .ai-text.arrived, .summary.arrived, .summary.updating { animation: none; }
+  .ai-dots i, .ai-thinking .skel, .summary-skel .skel, .ai-text.arrived, .summary.arrived, .summary.updating { animation: none; }
   .ai-progress i { animation: none; transform: scaleX(.5); }
 }
 .ai-q { font-weight: 620; font-size: 13.5px; margin-top: 12px; }
@@ -459,25 +449,43 @@ details.table-fold[open] { margin-top: 8px; }
 .card.has-info .table-toggle { right: 40px; }
 .card.has-table .card-head { padding-right: 30px; }
 .card.has-info.has-table .card-head { padding-right: 62px; }
-.hero { color: #fff; background: linear-gradient(135deg, #1e2952, #0f766e); --ring-good: #4ade80; --ring-warning: #fbbf24; --ring-critical: #f87171; --ring-track: rgba(255,255,255,.18); }
-.hero .summary { margin: 14px 0 0; font-size: 15px; line-height: 1.45; }
-.hero .summary.stale { opacity: .65; }
-.hero-meta { display: flex; align-items: center; gap: 6px; min-height: 30px; margin-top: 4px; font-size: 12.5px; opacity: .8; }
-.hero-meta + .hero-meta { margin-top: 0; min-height: 0; }
-.hero-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.hero-fresh { font-size: 12.5px; opacity: .8; margin-top: 4px; }
+/* The last workout: what it was and what went better on the gradient, the rest of it below. */
+.card.last { padding: 0; overflow: hidden; }
+.last-top { padding: 16px; color: #fff; background: linear-gradient(135deg, #1e2952, #0f766e); }
+.last-main { display: block; color: inherit; text-decoration: none; }
+.last-when { font-size: 13px; font-weight: 600; opacity: .9; }
+.last-main h2 { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 23px; font-weight: 680; line-height: 1.25; }
+.last-main .chev { margin-left: auto; color: inherit; font-size: 24px; }
+.last-main .facts { margin: 10px 0 0; }
+.last-top .fact :is(.label, small) { color: rgba(255,255,255,.9); }
+.last-good { margin: 14px 0 6px; font-size: 15.5px; font-weight: 680; }
+.last-top .record { border-color: rgba(255,255,255,.2); }
+.last-top .record:hover { background: rgba(255,255,255,.1); }
+.last-top .record .value small { color: #bbf7d0; font-weight: 600; }
+.last-more { margin: 8px 0 0; font-size: 13px; opacity: .9; }
+.last-body { padding: 6px 16px 10px; }
+.last-body > .feel:first-child { margin-top: 0; padding-top: 6px; border-top: 0; }
+/* A question whose usual answer is one tap. */
+.quick { display: flex; align-items: center; gap: 8px; }
+.quick .main { flex: 1; min-width: 0; }
+.quick .title { font-weight: 600; font-size: 14.5px; }
+.quick .sub { color: var(--ink-2); font-size: 13px; }
+.quick button { flex: none; }
+/* What comes next, with the summary of the day under it. */
+.next .record:first-of-type { margin-top: 6px; border-top: 0; }
+.summary-box { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--grid); }
+.summary.stale { opacity: .65; }
+.summary-meta { display: flex; align-items: center; gap: 6px; min-height: 30px; font-size: 12.5px; color: var(--ink-2); }
+.summary-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-top: 4px; }
+.summary-fresh { font-size: 12.5px; color: var(--ink-2); }
 /* The tab bar scrolls sideways when it must, without a visible scrollbar. */
 nav.tabs { scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
-.hero .write-error { color: #fff; }
-.refresh { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; padding: 4px; border: 0; border-radius: 50%; background: none; color: #fff; }
-.refresh:hover { background: rgba(255,255,255,.14); }
+.refresh { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; padding: 4px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); }
 .refresh svg { width: 17px; height: 17px; }
 .refresh.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .refresh.spinning svg { animation: none; } }
-.hero-create { margin-top: 8px; border: 0; background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
-.hero-plan { display: block; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; font-weight: 600; text-decoration: none; }
 .rings { display: flex; justify-content: space-around; gap: 6px; }
 .ring { flex: 1; min-width: 0; max-width: 130px; text-align: center; color: inherit; text-decoration: none; }
 .ring-dial { position: relative; width: 84px; height: 84px; margin: 0 auto 4px; }
@@ -503,11 +511,16 @@ nav.tabs::-webkit-scrollbar { display: none; }
 .dots i { width: 13px; height: 13px; border-radius: 50%; background: var(--wash); }
 .goals { gap: 12px 24px; align-items: flex-end; }
 .goals .fact .value { font-size: 17px; }
+/* As tall as a number, so the labels above dots and numbers share a line. */
+.goals .dots { min-height: 25px; margin-top: 0; align-items: center; }
 .week-day .day { height: 42px; border-radius: 12px; font-size: 16px; }
 .mark { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; color: #fff; font-weight: 700; font-size: 16px; }
 .record, .row { gap: 12px; }
 .sets span { padding: 3px 9px; border-radius: 8px; font-size: 13px; }
 .ai > button { border-color: var(--hrv); font-weight: 600; }
+/* The home page asks for little, there the coach waits as a quiet link. */
+:is(.last, .week) .ai { margin: 4px 0; }
+:is(.last, .week) .ai > button { padding: 0; border: 0; background: none; color: var(--hrv); }
 .seg { gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .seg::-webkit-scrollbar { display: none; }
 .seg button, .seg button:first-child, .seg button:last-child, .seg a, .seg a:first-child, .seg a:last-child { flex: none; min-height: 34px; margin: 0; padding: 0 14px; border: 0; border-radius: 999px; background: var(--wash); color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
@@ -551,9 +564,14 @@ nav.tabs::-webkit-scrollbar { display: none; }
 .journal .dots button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--border); background: none; font-size: 12px; color: var(--ink-2); }
 .journal .dots button[aria-pressed=true] { background: var(--hrv); border-color: var(--hrv); color: #fff; font-weight: 650; }
 .journal .dots small { color: var(--ink-2); font-size: 11.5px; margin-left: 4px; }
-.journal .stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
-.journal .stepper button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 8px; }
-.journal .stepper b { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+.stepper button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 8px; }
+.stepper b { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+.week-goal { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--grid); font-size: 14px; }
+.week-goal small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.week-goal .stepper { flex: none; }
+.week-goal .stepper button { width: 36px; height: 36px; font-size: 17px; }
+.week-goal .stepper b { min-width: 24px; font-size: 16px; }
 .journal .habits { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .journal .habits button { min-height: 34px; border-radius: 17px; font-size: 13.5px; }
 .journal .habits button[aria-pressed=true] { background: var(--hrv); border-color: var(--hrv); color: #fff; }
@@ -643,9 +661,11 @@ const MUSCLES = [
 ];
 const SPORT_RANGES = [[90, "3 mes."], [182, "6 mes."], [365, "1 rok"], [0, "Všetko"]];
 const FUTURE_WEEKS = 4;
-// Strength first for the winter: what a week should hold, not on which days.
-const WEEK_GOALS = { upper: 2, lower: 2, beh: 2, plavanie: 1 };
-const SESSION_TYPES = { upper: ["sila", "upper"], lower: ["sila", "lower"], beh: ["beh", "easy"], plavanie: ["plavanie", "sets"] };
+// What a week should hold, not on which days. Stands until a goal is set in Môj týždeň.
+const WEEK_GOALS = { upper: 2, lower: 2, beh: 2, plavanie: 1, bicykel: 0 };
+const MAX_WEEK_GOAL = 7;
+const USUAL_WEEKS = 8;
+const SESSION_TYPES = { upper: ["sila", "upper"], lower: ["sila", "lower"], beh: ["beh", "easy"], plavanie: ["plavanie", "sets"], bicykel: ["bicykel", "easy"] };
 const REST_GAP_DAYS = { upper: 2, lower: 3 };
 const LOOKBACK_DAYS = 3;
 // Costs of a week. Only a broken rest gap is worth skipping a session for.
@@ -742,19 +762,19 @@ const ROLLING_ACTIVITIES = 5;
 const RUN_CLIMB_FACTOR = 7.92;
 const SPORTS = {
   beh: {
-    label: "Beh", color: "var(--run)", types: ["Run", "TrailRun", "VirtualRun"], minKm: 3, climb: RUN_CLIMB_FACTOR, paceLabel: "Tempo", lowerIsFaster: true,
+    label: "Beh", noun: "beh", color: "var(--run)", types: ["Run", "TrailRun", "VirtualRun"], minKm: 3, climb: RUN_CLIMB_FACTOR, paceLabel: "Tempo", lowerIsFaster: true,
     pace: (a) => 1000 / a.average_speed, paceText: (v) => `${clockShort(v)} /km`,
     records: [["Najdlhší", "distance"], ["Najrýchlejších 5 km+", "fast", 5], ["Najrýchlejších 10 km+", "fast", 10], ["Najviac stúpania", "climb"]],
     efficiencyNote: "Metre na jeden úder srdca, prepočítané o stúpanie. Vyššie je lepšie.",
   },
   bicykel: {
-    label: "Bicykel", color: "var(--ride)", types: ["Ride", "VirtualRide", "EBikeRide", "GravelRide", "MountainBikeRide"], minKm: 15, climb: 0, skipTrainer: true, paceLabel: "Rýchlosť",
+    label: "Bicykel", noun: "jazda", color: "var(--ride)", types: ["Ride", "VirtualRide", "EBikeRide", "GravelRide", "MountainBikeRide"], minKm: 15, climb: 0, skipTrainer: true, paceLabel: "Rýchlosť",
     pace: (a) => a.average_speed * 3.6, paceText: (v) => `${num(v, 1)} km/h`,
     records: [["Najdlhšia", "distance"], ["Najrýchlejších 50 km+", "fast", 50], ["Najrýchlejších 100 km+", "fast", 100], ["Najviac stúpania", "climb"]],
     efficiencyNote: "Metre na jeden úder srdca. Kopcovité trasy ju znižujú, porovnávaj podobné jazdy.",
   },
   plavanie: {
-    label: "Plávanie", color: "var(--other)", types: ["Swim"], minKm: 0.2, climb: 0, paceLabel: "Tempo", lowerIsFaster: true,
+    label: "Plávanie", noun: "plávanie", color: "var(--other)", types: ["Swim"], minKm: 0.2, climb: 0, paceLabel: "Tempo", lowerIsFaster: true,
     pace: (a) => 100 / a.average_speed, paceText: (v) => `${clockShort(v)} /100 m`,
     records: [["Najdlhšie", "distance"], ["Najrýchlejšie", "fast", 0]],
     efficiencyNote: "Metre na jeden úder srdca. Vyššie je lepšie.",
@@ -779,7 +799,7 @@ const COMPOUND_REPS = 10, ISOLATION_REPS = 12, CORE_REPS = 20;
 const HARD_RIDE_SCORE = 50;
 const RANGES = [[7, "7 dní"], [30, "30 dní"], [90, "90 dní"], [365, "1 rok"]];
 
-const state = { range: 30, day: localDay(new Date()), trend: null, dayDoc: null, dayExtra: null, readiness: [], recovery: [], strength: [], workouts: [], activities: [], intensity: null, intensityWeeks: 8, summary: null, appleLast: null, syncing: false, loadedAt: Date.now(), ai: [], aiError: null, aiDrafts: {}, aiOpen: null, openChats: new Set(), plannerOpen: false, plans: [], weekView: 0, proposal: null, pick: { sport: "beh", type: null }, pickDay: null, planError: "", sportRange: 365, sportMetric: "efficiency", swims: new Map(), weeks: CALENDAR_WEEKS, totals: new Map(), rest: [], weight: [], vo2: [], fat: null, lean: null, metric: "weight", search: "", bodyOpen: null, sheetDay: null, bodyDay: true, goals: [], goalForm: null, details: new Map(), hrZones: null, mapMode: "pace", efforts: new Map(), journal: new Map(), journalSettings: { custom: [], hidden: [] }, journalDrafts: {}, journalOpen: false, journalDay: null, meals: [], feel: new Map(), feelDrafts: {}, feelOpen: null, workoutEdit: null };
+const state = { range: 30, day: localDay(new Date()), trend: null, dayDoc: null, dayExtra: null, readiness: [], recovery: [], strength: [], workouts: [], activities: [], intensity: null, intensityWeeks: 8, summary: null, appleLast: null, syncing: false, loadedAt: Date.now(), ai: [], aiError: null, aiDrafts: {}, aiOpen: null, openChats: new Set(), plannerOpen: false, plans: [], weekView: 0, proposal: null, pick: { sport: "beh", type: null }, pickDay: null, planError: "", sportRange: 365, sportMetric: "efficiency", swims: new Map(), weeks: CALENDAR_WEEKS, totals: new Map(), rest: [], weight: [], vo2: [], fat: null, lean: null, metric: "weight", search: "", bodyOpen: null, sheetDay: null, bodyDay: true, goals: [], goalForm: null, details: new Map(), hrZones: null, mapMode: "pace", efforts: new Map(), journal: new Map(), journalSettings: { custom: [], hidden: [] }, journalDrafts: {}, journalOpen: false, journalDay: null, meals: [], feel: new Map(), feelDrafts: {}, feelOpen: null, workoutEdit: null, weekGoals: null, weekGoalsDraft: null, weekGoalsError: "" };
 
 function storedKey() {
   try { return localStorage.getItem(KEY_NAME) || ""; } catch { return ""; }
@@ -823,7 +843,7 @@ const num = (v, digits = 0) => v.toLocaleString("sk-SK", { minimumFractionDigits
 const shortDate = (day) => { const [, m, d] = day.split("-"); return `${+d}. ${+m}.`; };
 const fullDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("sk-SK", { weekday: "short", day: "numeric", month: "numeric", year: "numeric" });
 const clock = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-const hours = (seconds) => `${Math.floor(seconds / 3600)} h ${String(Math.round(seconds / 60) % 60).padStart(2, "0")} min`;
+const hours = (seconds) => { const total = Math.round(seconds / 60); return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min`; };
 const duration = (activity) => activity.moving_time || activity.elapsed_time;
 const clockShort = (seconds) => { const total = Math.round(seconds); return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`; };
 const mean = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
@@ -839,7 +859,7 @@ async function write(method, path, body) {
 // The last loaded data is kept on the phone, so the app opens at once with what it showed before and
 // then brings it up to date. Logging out deletes it.
 const SNAPSHOT_KEYS = ["trend", "dayDoc", "dayExtra", "readiness", "recovery", "readinessSpan", "strength", "workouts", "activities", "summary", "appleLast",
-  "ai", "plans", "goals", "hrZones", "efforts", "stravaLast", "journal", "journalSettings", "feel", "meals", "swims", "totals", "rest", "weight", "vo2", "fat", "lean"];
+  "ai", "plans", "goals", "hrZones", "efforts", "stravaLast", "journal", "journalSettings", "weekGoals", "feel", "meals", "swims", "totals", "rest", "weight", "vo2", "fat", "lean"];
 let dataDb = null;
 function openDataDb() {
   dataDb ??= new Promise((resolve) => {
@@ -941,7 +961,7 @@ async function loadDay() {
 const lastPerDay = (rows) => [...new Map(rows.map((r) => [r.day, r])).values()];
 async function loadBody() {
   const items = (path) => api(path).then((r) => r.items.map((d) => d.data));
-  const [totals, rest, weight, vo2, fat, lean, swims, plans, goals, zones, journal, journalSettings, workoutNotes, meals, stravaStatus, streams, summary, aiDocs, heart] = await Promise.all([
+  const [totals, rest, weight, vo2, fat, lean, swims, plans, goals, zones, weekGoals, journal, journalSettings, workoutNotes, meals, stravaStatus, streams, summary, aiDocs, heart] = await Promise.all([
     items("/api/apple_daily_totals?sort=date&order=desc&limit=1000"),
     items("/api/apple_resting_heart_rate?sort=day&order=asc&limit=1000"),
     items("/api/apple_weight?sort=day&order=asc&limit=1000"),
@@ -952,6 +972,7 @@ async function loadBody() {
     api("/api/plans?sort=day&order=asc&limit=1000").then((r) => r.items),
     api("/api/goals?sort=created_at&order=asc&limit=100").then((r) => r.items),
     api("/api/settings/hr_zones"),
+    api("/api/settings/week_goals").catch(() => undefined),
     api(`/api/journal?gte.day=${addDays(localDay(new Date()), -JOURNAL_HISTORY_DAYS)}&sort=day&order=desc&limit=1000`).then((r) => r.items).catch(() => []),
     api("/api/settings/journal").catch(() => null),
     api(`/api/workout_notes?gte.day=${addDays(localDay(new Date()), -JOURNAL_HISTORY_DAYS)}&limit=1000`).then((r) => r.items).catch(() => []),
@@ -968,6 +989,8 @@ async function loadBody() {
   state.plans = plans.map((doc) => ({ id: doc.id, ...doc.data }));
   state.goals = goals.map((doc) => ({ id: doc.id, ...doc.data }));
   state.hrZones = zones?.data.zones ?? null;
+  // Null is a goal never set, a failed request keeps the one from before.
+  if (weekGoals !== undefined) state.weekGoals = weekGoals?.data ?? null;
   state.journal = new Map(journal.map((doc) => [doc.id, doc.data]));
   state.journalSettings = journalSettings?.data ?? { custom: [], hidden: [] };
   state.feel = new Map(workoutNotes.map((doc) => [doc.id, doc.data]));
@@ -1513,8 +1536,8 @@ function plannedScore(plan) {
   return Math.min(...parts.map((region) => region.score));
 }
 const dayLabel = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("sk-SK", { weekday: "short", day: "numeric", month: "numeric" });
-function bestRegion() {
-  return state.strength.reduce((a, b) => (b.score > a.score || (b.score === a.score && b.sessions < a.sessions) ? b : a));
+function bestRegion(regions = state.strength) {
+  return regions.reduce((a, b) => (b.score > a.score || (b.score === a.score && b.sessions < a.sessions) ? b : a));
 }
 function recoveryIsLow() {
   return state.recovery.at(-1)?.day === localDay(new Date()) && state.recovery.at(-1).score < 34;
@@ -2341,16 +2364,24 @@ function progressView(index) {
     odd.length ? trendGroup("Skontroluj", "Príliš veľká zmena, pravdepodobne iný stroj alebo chyba v zápise. Do hodnotenia sa nerátajú.", odd) : null,
   ].filter(Boolean);
 }
+// A new best by weight or by estimated 1RM. A jump over the limit is another machine or a logging
+// mistake, not a new best.
+const isBest = (p) => p.record || p.ormRecord;
+const isJump = (p) => p.bestOrm > 0 && ((p.orm - p.bestOrm) / p.bestOrm) * 100 > SUSPICIOUS_CHANGE;
+function bestRow(name, p) {
+  const orm = (set) => (set.kg ? ormOf(set.kg, set.reps) : 0);
+  return { name, day: p.workout.day, set: p.record ? p.top : p.sets.reduce((a, b) => (orm(b) > orm(a) ? b : a)), weight: p.record,
+    gain: p.record ? p.top.kg - p.best : p.orm - p.bestOrm, orm: p.orm };
+}
 function recentRecords(index) {
   const today = localDay(new Date());
   const rows = [];
   let suspicious = 0;
   for (const entry of index.values()) {
     for (const p of entry.sessions) {
-      if (!(p.record || p.ormRecord) || daysBetween(p.workout.day, today) >= RECORD_DAYS) continue;
-      // A jump like this is another machine or a logging mistake, not a new best.
-      if (p.bestOrm && ((p.orm - p.bestOrm) / p.bestOrm) * 100 > SUSPICIOUS_CHANGE) { suspicious++; continue; }
-      rows.push({ name: entry.name, day: p.workout.day, top: p.top, weight: p.record, gain: p.record ? p.top.kg - p.best : p.orm - p.bestOrm, orm: p.orm });
+      if (!isBest(p) || daysBetween(p.workout.day, today) >= RECORD_DAYS) continue;
+      if (isJump(p)) suspicious++;
+      else rows.push(bestRow(entry.name, p));
     }
   }
   return { rows: rows.sort((a, b) => b.day.localeCompare(a.day) || b.gain - a.gain), suspicious };
@@ -2380,7 +2411,7 @@ function recordsView(index) {
   for (const r of rows) {
     summary.append(h("a", { class: "record", href: exerciseHref(r.name) },
       h("div", { class: "main" }, h("div", { class: "title", text: r.name }), h("div", { class: "sub", text: `${shortDate(r.day)} · ${r.weight ? "váha" : "odhad 1RM"}` })),
-      h("div", { class: "value" }, r.weight ? setLabel(r.top) : `${num(r.orm)} kg`, h("small", { text: r.weight ? signed(r.gain) : `+${num(r.gain, 1)} kg z ${setLabel(r.top)}` }))));
+      h("div", { class: "value" }, r.weight ? setLabel(r.set) : `${num(r.orm)} kg`, h("small", { text: r.weight ? signed(r.gain) : `+${num(r.gain, 1)} kg z ${setLabel(r.set)}` }))));
   }
   if (suspicious) summary.append(h("p", { class: "hint", text: `${plural(suspicious, "rekord skrytý", "rekordy skryté", "rekordov skrytých")} pre príliš veľký skok, pravdepodobne iný stroj.` }));
 
@@ -2785,8 +2816,16 @@ function journalForm(day) {
   if (state.journalError) box.append(h("p", { class: "write-error", text: state.journalError }));
   box.append(h("div", { class: "week-actions" },
     h("button", { type: "button", class: "primary", text: saved && !draft.dirty ? "Uložené" : draft.dirty || saved ? "Uložiť" : "OK, bežný deň", onclick: () => saveJournal(day, true) }),
-    saved || state.journalOpen ? h("button", { type: "button", class: "link", text: "Zavrieť", onclick: () => { delete state.journalDrafts[day]; state.journalOpen = false; render(); } }) : null));
+    saved || state.journalOpen || draft.dirty ? h("button", { type: "button", class: "link", text: "Zavrieť", onclick: () => { delete state.journalDrafts[day]; state.journalOpen = false; state.journalError = ""; render(); } }) : null));
   return box;
+}
+// A question whose usual answer is one tap. Zmeniť opens the whole form.
+function quickAnswer({ question, usual, yes, onyes, onchange, error }) {
+  return h("div", {}, h("div", { class: "quick" },
+      h("div", { class: "main" }, h("div", { class: "title", text: question }), h("div", { class: "sub", text: usual })),
+      h("button", { type: "button", class: "primary", text: yes, onclick: (event) => { event.target.disabled = true; onyes(); } }),
+      h("button", { type: "button", class: "link", text: "Zmeniť", "aria-label": `Zmeniť: ${question}`, onclick: onchange })),
+    error ? h("p", { class: "write-error", text: error }) : null);
 }
 // How hard a workout felt, RPE 1–10 (Borg CR10), with an optional note. Filled in with the usual
 // RPE for that sport so an ordinary workout is one tap.
@@ -2805,20 +2844,27 @@ async function saveFeel(id) {
     state.feel.set(id, entry);
     delete state.feelDrafts[id];
     state.feelOpen = null;
+    state.feelError = "";
     saveSnapshot();
   } catch {
     state.feelError = "Záznam sa nepodarilo uložiť. Skús to znova.";
   }
   render();
 }
-function feelForm(id, day, sportType) {
+// Quick asks for the usual RPE in one line first, everywhere else the whole form waits open.
+function feelForm(id, day, sportType, quick = false) {
   id = String(id);
   const saved = state.feel.get(id);
   if (saved && state.feelOpen !== id) {
     return h("div", { class: "feel journal-line" }, h("span", { text: `Pocit: RPE ${saved.rpe} · ${RPE_WORDS[saved.rpe]}${saved.note ? ` · ${saved.note}` : ""}` }),
       h("button", { type: "button", class: "link", text: "Upraviť", onclick: () => { state.feelOpen = id; render(); } }));
   }
-  const draft = (state.feelDrafts[id] ??= structuredClone(saved ?? { day, sport_type: sportType, rpe: usualRpe([sportType]), note: "" }));
+  const usual = { day, sport_type: sportType, rpe: usualRpe([sportType]), note: "" };
+  if (quick && state.feelOpen !== id && !state.feelDrafts[id]?.dirty) {
+    return h("div", { class: "feel" }, quickAnswer({ question: "Ako ťažké to bolo?", usual: `${usual.rpe} z 10 · ${RPE_WORDS[usual.rpe]}`, yes: "Sedí", error: state.feelError,
+      onyes: () => { state.feelDrafts[id] = usual; saveFeel(id); }, onchange: () => { state.feelOpen = id; render(); } }));
+  }
+  const draft = (state.feelDrafts[id] ??= structuredClone(saved ?? usual));
   const pick = (v) => { draft.rpe = v; draft.dirty = true; render(); };
   return h("div", { class: "feel" }, h("div", { class: "detail-label" }, h("span", { text: "Ako to išlo?" }), h("span", { text: "námaha 1–10" })),
     h("div", { class: "rpe", role: "group", "aria-label": "Námaha 1 až 10" }, ...Array.from({ length: 10 }, (_, i) => i + 1).map((v) =>
@@ -2827,7 +2873,7 @@ function feelForm(id, day, sportType) {
     h("div", { class: "journal" }, h("textarea", { placeholder: "Poznámka (nepovinná)", "aria-label": "Poznámka k tréningu", oninput: (e) => { draft.note = e.target.value; draft.dirty = true; } }, draft.note ?? "")),
     state.feelError ? h("p", { class: "write-error", text: state.feelError }) : null,
     h("div", { class: "week-actions" }, h("button", { type: "button", class: "primary", text: draft.dirty || saved ? "Uložiť" : "OK", onclick: () => saveFeel(id) }),
-      saved ? h("button", { type: "button", class: "link", text: "Zavrieť", onclick: () => { delete state.feelDrafts[id]; state.feelOpen = null; render(); } }) : null));
+      saved || quick ? h("button", { type: "button", class: "link", text: "Zavrieť", onclick: () => { delete state.feelDrafts[id]; state.feelOpen = null; state.feelError = ""; render(); } }) : null));
 }
 // A saved entry in one line.
 function journalSummary(entry) {
@@ -2848,6 +2894,12 @@ function journalCard() {
     card.append(h("div", { class: "journal-line" }, h("span", { text: `📓 ${journalSummary(saved)}` }),
       h("button", { type: "button", class: "link", text: "Upraviť", onclick: () => { state.journalOpen = true; render(); } })));
     if (saved.note) card.append(h("p", { class: "note keep", text: saved.note }));
+    return card;
+  }
+  // An entry started in the journal tab stays open, one line would answer with it as if it were usual.
+  if (!state.journalOpen && !state.journalDrafts[today]?.dirty) {
+    card.append(quickAnswer({ question: "📓 Dnes ako zvyčajne?", usual: journalSummary(journalUsual()), yes: "Áno", error: state.journalError,
+      onyes: () => { delete state.journalDrafts[today]; saveJournal(today, true); }, onchange: () => { state.journalOpen = true; render(); } }));
     return card;
   }
   card.append(h("h2", { text: "Ako sa máš?" }), h("p", { class: "note keep", text: "Predvyplnené tvojím bežným dňom. Zmeň len to, čo bolo inak." }), journalForm(today));
@@ -3184,20 +3236,52 @@ function coachView() {
   });
   return [card, history];
 }
-function strengthToday() {
-  const planned = plannedStrength();
-  return planned?.day === localDay(new Date()) ? plannedScore(planned) : bestRegion().score;
+// What comes next, in words. A score would turn red right after a good workout, so it says when each
+// part of the body will have rested instead. The calendar decides first, a rested part is offered
+// only when no strength workout is planned.
+const ON_WEEKDAY = ["v nedeľu", "v pondelok", "v utorok", "v stredu", "vo štvrtok", "v piatok", "v sobotu"];
+function onDay(day) {
+  const ahead = daysBetween(localDay(new Date()), day);
+  return ahead === 0 ? "dnes" : ahead === 1 ? "zajtra" : ahead < 7 ? ON_WEEKDAY[new Date(`${day}T12:00:00`).getDay()] : shortDate(day);
 }
-function heroCard() {
+const isRested = (region) => region.score >= 90;
+function restText(regions) {
+  const when = (region) => {
+    const at = new Date(Date.now() + region.remaining * 36e5), hour = at.getHours();
+    return `${onDay(localDay(at))} ${hour < 11 ? "ráno" : hour < 18 ? "poobede" : "večer"}`;
+  };
+  const short = (region) => region.label.split(" ")[0].toLowerCase();
+  const rested = regions.filter(isRested);
+  const [first, second] = regions.filter((region) => !isRested(region)).sort((a, b) => a.remaining - b.remaining);
+  if (!first) return rested.length > 1 ? "Horná aj spodná časť sú oddýchnuté." : null;
+  if (rested.length) return `${rested[0].label} je oddýchnutá, ${short(first)} bude ${when(first)}.`;
+  if (!second) return `${first.label} bude oddýchnutá ${when(first)}.`;
+  return when(first) === when(second) ? `Horná aj spodná časť budú oddýchnuté ${when(first)}.`
+    : `${first.label} bude oddýchnutá ${when(first)}, ${short(second)} ${when(second)}.`;
+}
+function nextCard() {
   const today = localDay(new Date());
-  const recovery = state.recovery.at(-1);
-  const plan = plansOn(today).find((item) => !planDone(item));
-  return h("section", { class: "card hero" },
-    h("div", { class: "rings" },
-      ringGauge("Recovery", recovery?.day === today ? recovery.score : null, "#/telo"),
-      ringGauge("Pripravenosť", state.readiness.at(-1)?.score ?? null, "#/telo"),
-      ringGauge("Sila", strengthToday(), "#/sila", null, [90, 60])),
-    plan ? h("a", { class: "hero-plan", href: plan.sport === "sila" ? "#/sila" : `#/kalendar/${today}`, text: `Dnes: ${plan.sport === "sila" ? "" : `${PLAN_SPORTS[plan.sport].mark} `}${plan.title}` }) : null,
+  const trained = state.activities.some((a) => a.start_date_local.slice(0, 10) === today && !LAST_SKIP.has(a.sport_type));
+  const plans = plansOn(today).filter((plan) => !planDone(plan));
+  const later = plans.length ? null : state.plans.find((plan) => plan.day > today);
+  // Counted now, not at the last load: the hours run out while the page is open or offline.
+  const regions = state.workouts.length ? strengthStatus(state.activities, new Map(state.workouts.map((w) => [w.id, w.sets]))) : [];
+  const best = regions.length && !trained && !plans.length && !plannedStrength() ? bestRegion(regions) : null;
+  const offer = best && isRested(best) ? best : null;
+  const row = (icon, color, title, sub, href) => h("a", { class: "record", href }, mark(icon, color),
+    h("div", { class: "main" }, h("div", { class: "title", text: title }), h("div", { class: "sub", text: sub })), h("span", { class: "chev", text: "›", "aria-hidden": "true" }));
+  const planned = (plan, sub, href) => row(planMark(plan), PLAN_SPORTS[plan.sport].color, plan.sport === "sila" ? PLAN_REGIONS[plan.type] : plan.title, sub, href);
+  const last = offer && state.workouts.find((w) => w.region === offer.label || w.region === "Celé telo" || w.watch);
+  const ago = last ? daysBetween(last.day, today) : 0;
+  // Before a planned workout only a part that still rests is worth a word.
+  const tired = (region) => !isRested(region) && plans.some((plan) => plan.sport === "sila" && ["full", region.id].includes(plan.type));
+  const rest = restText(plans.length ? regions.filter(tired) : regions.filter((region) => region !== offer));
+  return h("section", { class: "card next" },
+    h("h2", { text: plans.length ? `Dnes máš ${trained ? "ešte " : ""}v pláne` : trained ? "Na dnes hotovo" : offer ? "Dnes môžeš" : "Čo ďalej" }),
+    ...plans.map((plan) => (plan.sport === "sila" ? planned(plan, "Cviky a cieľové váhy", "#/sila") : planned(plan, plan.steps.join(" · "), `#/kalendar/${today}`))),
+    offer ? row(REGION_MARKS[offer.label], "strength", offer.label, `Oddýchnutá${ago ? `, naposledy ${ago === 1 ? "včera" : `pred ${ago} dňami`}` : ""}`, "#/sila") : null,
+    rest ? h("p", { class: "note keep", text: rest }) : null,
+    later ? planned(later, `V pláne ${onDay(later.day)}`, `#/kalendar/${later.day}`) : null,
     summaryBlock());
 }
 // Today, yesterday or a date, so an old value is obvious at a glance.
@@ -3266,13 +3350,13 @@ async function watchSync() {
 function summaryBlock() {
   const key = aiKey("daily");
   const busy = isWaiting(state.ai.find((item) => item.kind === "daily"));
-  const box = h("div", { class: "hero-summary" });
+  const box = h("div", { class: "summary-box" });
   const refresh = () => askAi({ kind: "daily" }, key);
   const fresh = state.summary?.at && localDay(new Date(state.summary.at)) === localDay(new Date());
-  if (!state.summary && busy) box.append(h("div", { class: "hero-skel", "aria-hidden": "true" },
+  if (!state.summary && busy) box.append(h("div", { class: "summary-skel", "aria-hidden": "true" },
     ...["94%", "86%", "58%"].map((width) => Object.assign(h("div", { class: "skel" }), { style: `width:${width}` }))));
   if (state.summary) box.append(h("p", { class: `summary${fresh ? "" : " stale"}${busy ? " updating" : ""}${state.summary.arrived ? " arrived" : ""}`, text: state.summary.text }));
-  const line = h("div", { class: "hero-meta" });
+  const line = h("div", { class: "summary-meta" });
   if (state.summary || busy) {
     line.append(h("span", { text: busy ? "Aktualizujem sumár…" : `Sumár ${whenLabel(state.summary.at)}` }));
     const button = h("button", { class: `refresh${busy ? " spinning" : ""}`, "aria-label": "Aktualizovať sumár", onclick: refresh });
@@ -3280,10 +3364,10 @@ function summaryBlock() {
     button.append(refreshIcon());
     line.append(button);
   } else {
-    line.append(h("button", { class: "hero-create", text: "Vytvoriť sumár dňa", onclick: refresh }));
+    line.append(h("button", { text: "Vytvoriť sumár dňa", onclick: refresh }));
   }
   // The summary on the left, how fresh the health data is on the right. Syncing lives in the settings.
-  box.append(h("div", { class: "hero-foot" }, line, state.appleLast ? h("span", { class: "hero-fresh", text: `dáta do ${whenLabel(state.appleLast)}` }) : null));
+  box.append(h("div", { class: "summary-foot" }, line, state.appleLast ? h("span", { class: "summary-fresh", text: `dáta do ${whenLabel(state.appleLast)}` }) : null));
   const error = aiErrorNote(key);
   if (error) box.append(error);
   return box;
@@ -3302,41 +3386,75 @@ function weekDates(offset) {
   const monday = addDays(mondayOf(localDay(new Date())), 7 * offset);
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
-function weekGoals() {
-  return { sila: WEEK_GOALS.upper + WEEK_GOALS.lower, beh: WEEK_GOALS.beh, plavanie: WEEK_GOALS.plavanie };
+// Strength counts by its two parts, the same in the goal, its dots and the planner.
+const weekGoals = () => ({ ...WEEK_GOALS, ...state.weekGoals });
+const goalLabel = (key) => PLAN_REGIONS[key] ?? PLAN_SPORTS[key].label;
+const goalMark = (key) => PLAN_MARKS[key] ?? PLAN_SPORTS[key].mark;
+async function saveWeekGoals() {
+  const next = state.weekGoalsDraft;
+  try {
+    await write("PUT", "/api/settings/week_goals", next);
+    state.weekGoals = next;
+    state.weekGoalsDraft = null;
+    state.weekGoalsError = "";
+    saveSnapshot();
+  } catch {
+    state.weekGoalsError = "Cieľ sa nepodarilo uložiť. Skús to znova.";
+  }
+  render();
+}
+// Beside each goal the usual week, so the goal starts from what really happens.
+function weekGoalsForm() {
+  const draft = state.weekGoalsDraft;
+  const monday = mondayOf(localDay(new Date()));
+  const past = Array.from({ length: 7 * USUAL_WEEKS }, (_, i) => doneSessions(addDays(monday, -1 - i))).flat();
+  const usual = (key) => { const average = Math.round((past.filter((session) => session === key).length / USUAL_WEEKS) * 10) / 10; return num(average, average % 1 ? 1 : 0); };
+  const change = (key, by) => () => { draft[key] = Math.max(0, Math.min(MAX_WEEK_GOAL, draft[key] + by)); render(); };
+  return h("div", { role: "group", "aria-label": "Týždenný cieľ" }, h("div", { class: "group-head", text: "Koľkokrát do týždňa" }),
+    ...Object.keys(WEEK_GOALS).map((key) => h("div", { class: "week-goal" },
+      h("div", {}, `${goalMark(key)} ${goalLabel(key)}`, h("small", { text: `priemer za ${USUAL_WEEKS} týždňov: ${usual(key)}` })),
+      h("div", { class: "stepper" }, h("button", { type: "button", text: "–", "aria-label": `Menej: ${goalLabel(key)}`, onclick: change(key, -1) }), h("b", { text: String(draft[key]) }),
+        h("button", { type: "button", text: "+", "aria-label": `Viac: ${goalLabel(key)}`, onclick: change(key, 1) })))),
+    state.weekGoalsError ? h("p", { class: "write-error", text: state.weekGoalsError }) : null,
+    h("div", { class: "week-actions" }, h("button", { type: "button", class: "primary", text: "Uložiť cieľ", onclick: saveWeekGoals }),
+      h("button", { type: "button", class: "link", text: "Zrušiť", onclick: () => { state.weekGoalsDraft = null; state.weekGoalsError = ""; render(); } })));
+}
+// Weeks in a row with any activity. This week counts once it has one, until then it breaks nothing.
+function weekStreak() {
+  const active = new Set(state.activities.map((a) => mondayOf(a.start_date_local.slice(0, 10))));
+  const thisWeek = mondayOf(localDay(new Date()));
+  let weeks = 0;
+  for (let monday = active.has(thisWeek) ? thisWeek : addDays(thisWeek, -7); active.has(monday); monday = addDays(monday, -7)) weeks++;
+  return weeks;
 }
 function activitiesIn(days, sport) {
   const types = PLAN_SPORTS[sport].types;
   return state.activities.filter((a) => days.includes(a.start_date_local.slice(0, 10)) && types.includes(a.sport_type));
 }
-// Everything already in a day: finished training and plans, with full body counting as both parts.
+// Finished training in a day as the weekly goal counts it, with full body counting as both parts.
+function doneSessions(day) {
+  return state.activities.filter((a) => a.start_date_local.slice(0, 10) === day).flatMap((a) => {
+    const sport = Object.keys(PLAN_SPORTS).find((key) => PLAN_SPORTS[key].types.includes(a.sport_type));
+    if (sport !== "sila") return sport ?? [];
+    const workout = state.workouts.find((w) => w.id === String(a.id));
+    return workout?.region === "Celé telo" || workout?.watch ? ["upper", "lower"] : workout?.region === "Spodná časť" ? "lower" : "upper";
+  });
+}
+// Everything already in a day: finished training and plans.
 function daySessions(day) {
-  const sessions = [];
-  const sportOf = (sport, regions) => (sport === "sila" ? regions.forEach((region) => sessions.push(region)) : sessions.push(sport));
-  const types = Object.entries(PLAN_SPORTS);
-  for (const a of state.activities.filter((x) => x.start_date_local.slice(0, 10) === day)) {
-    const sport = types.find(([, item]) => item.types.includes(a.sport_type))?.[0];
-    if (!sport) continue;
-    const workout = sport === "sila" ? state.workouts.find((w) => w.id === String(a.id)) : null;
-    sportOf(sport, workout?.region === "Celé telo" || workout?.watch ? ["upper", "lower"] : [workout?.region === "Spodná časť" ? "lower" : "upper"]);
-  }
-  for (const plan of plansOn(day).filter((x) => !planDone(x))) {
-    if (day < localDay(new Date())) continue;
-    sportOf(plan.sport, plan.type === "full" ? ["upper", "lower"] : [plan.type]);
-  }
-  return sessions;
+  const plans = day < localDay(new Date()) ? [] : plansOn(day).filter((plan) => !planDone(plan));
+  return [...doneSessions(day), ...plans.flatMap((plan) => (plan.sport !== "sila" ? plan.sport : plan.type === "full" ? ["upper", "lower"] : plan.type))];
 }
 function weekOpen(days) {
   const today = localDay(new Date());
   if (days.filter((day) => day >= today).length < MIN_DAYS_TO_PLAN) return [];
-  const left = { ...WEEK_GOALS };
+  const left = weekGoals();
   for (const day of days) for (const session of daySessions(day)) if (left[session] != null) left[session]--;
   return Object.entries(left).flatMap(([session, count]) => Array(Math.max(count, 0)).fill(session));
 }
-function weekCost(days, placed, skipped) {
-  const timeline = Array.from({ length: LOOKBACK_DAYS }, (_, i) => addDays(days[0], i - LOOKBACK_DAYS)).concat(days);
-  const fixed = timeline.map(daySessions);
-  const added = timeline.map(() => []);
+// Fixed is what each day already holds, with the days before the week for its rest gaps.
+function weekCost(fixed, placed, skipped) {
+  const added = fixed.map(() => []);
   placed.forEach(({ session, index }) => added[index + LOOKBACK_DAYS].push(session));
   const all = fixed.map((list, i) => [...list, ...added[i]]);
   let cost = skipped * COST.skipped;
@@ -3346,7 +3464,7 @@ function weekCost(days, placed, skipped) {
     if (isNew && list.length === 2) cost += COST.double + (list.includes("lower") ? COST.doubleLower : 0);
     if (isNew && list.length > 2) cost += COST.forbidden * (list.length - 2);
     if (isNew && new Set(list).size < list.length) cost += COST.forbidden;
-    if (i === timeline.length - 1 && list.length) cost += COST.sunday;
+    if (i === all.length - 1 && list.length) cost += COST.sunday;
     if (list.includes("beh") && all[i + 1]?.includes("lower") && (added[i].includes("beh") || added[i + 1].includes("lower"))) cost += COST.runBeforeLower;
     if (added[i].includes("beh") && all[i - 1].includes("lower")) cost += COST.runAfterLower;
     for (const session of added[i]) {
@@ -3360,19 +3478,28 @@ function weekCost(days, placed, skipped) {
   if (!all.slice(LOOKBACK_DAYS).some((list) => !list.length)) cost += COST.noFreeDay;
   return cost;
 }
-// Few sessions and few days, so trying every placement is simple and instant. Equal sessions are
-// placed in day order to skip mirrored weeks.
+// Every placement is tried, except a start that already costs as much as the best week found: another
+// session never makes a week cheaper. A quick first week, each session on its cheapest day, sets that
+// bar, and with a large goal it is what the step limit falls back on. Equal sessions are placed in day
+// order to skip mirrored weeks.
+const MAX_PLAN_STEPS = 20000;
 function weekProposal(days) {
   const today = localDay(new Date());
   const items = weekOpen(days);
   const open = days.map((day, index) => ({ day, index })).filter(({ day }) => day >= today);
-  let best = null;
+  const fixed = [...Array.from({ length: LOOKBACK_DAYS }, (_, i) => addDays(days[0], i - LOOKBACK_DAYS)), ...days].map(daySessions);
+  let quick = { placed: [], skipped: 0 };
+  for (const session of items) {
+    quick = [{ ...quick, skipped: quick.skipped + 1 }, ...open.map(({ index }) => ({ ...quick, placed: [...quick.placed, { session, index }] }))]
+      .map((week) => ({ ...week, cost: weekCost(fixed, week.placed, week.skipped) })).reduce((a, b) => (b.cost < a.cost ? b : a));
+  }
+  // One above its cost, so a week just as cheap that keeps the order of days still wins.
+  let best = { placed: quick.placed, cost: (quick.cost ?? 0) + 1 }, steps = 0;
   const place = (position, placed, skipped, lowest) => {
-    if (position === items.length) {
-      const cost = weekCost(days, placed, skipped);
-      if (!best || cost < best.cost) best = { cost, placed: [...placed] };
-      return;
-    }
+    if (steps++ >= MAX_PLAN_STEPS) return;
+    const cost = weekCost(fixed, placed, skipped);
+    if (cost >= best.cost) return;
+    if (position === items.length) { best = { cost, placed: [...placed] }; return; }
     const session = items[position];
     const from = items[position - 1] === session ? lowest : -1;
     place(position + 1, placed, skipped + 1, from);
@@ -3384,7 +3511,7 @@ function weekProposal(days) {
     }
   };
   place(0, [], 0, -1);
-  return (best?.placed ?? []).map(({ session, index }) => ({ day: days[index], sport: SESSION_TYPES[session][0], type: SESSION_TYPES[session][1] }))
+  return best.placed.map(({ session, index }) => ({ day: days[index], sport: SESSION_TYPES[session][0], type: SESSION_TYPES[session][1] }))
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 async function saveProposal() {
@@ -3407,14 +3534,16 @@ async function saveProposal() {
   state.plans = [...state.plans, ...saved].sort((a, b) => a.day.localeCompare(b.day));
   render();
 }
-function weekCard() {
+function weekCard(index) {
   const today = localDay(new Date());
   const days = weekDates(state.weekView);
   const activities = activityDays();
   const goals = weekGoals();
-  const card = h("section", { class: "card" }, h("div", { class: "card-head" }, h("h2", { text: "Môj týždeň" }),
+  const card = h("section", { class: "card week" }, h("div", { class: "card-head" }, h("h2", { text: "Môj týždeň" }),
     h("div", { class: "seg", role: "group", "aria-label": "Týždeň" }, ...[[0, "Tento"], [1, "Budúci"]].map(([offset, label]) =>
       h("button", { "aria-pressed": String(state.weekView === offset), text: label, onclick: () => { state.weekView = offset; state.proposal = null; render(); } })))));
+  const streak = state.weekView === 0 ? weekStreak() : 0;
+  if (streak > 1) card.append(h("p", { class: "note keep", text: `🔥 ${plural(streak, "týždeň", "týždne", "týždňov")} v rade s aktivitou` }));
 
   card.append(h("div", { class: "week-days" }, ...days.map((day, i) => {
     const done = activities.get(day) ?? [];
@@ -3427,16 +3556,24 @@ function weekCard() {
 
   const kilometres = ["beh", "bicykel", "plavanie"].flatMap((sport) => activitiesIn(days, sport)).reduce((sum, a) => sum + a.distance, 0) / 1000;
   const sets = state.workouts.filter((w) => days.includes(w.day)).reduce((sum, w) => sum + w.sets, 0);
+  const records = recentRecords(index).rows.filter((r) => days.includes(r.day)).length
+    + Object.values(SPORTS).flatMap(enduranceRecords).filter((r) => days.includes(r.a.start_date_local.slice(0, 10))).length;
   const weekPlans = state.plans.filter((plan) => days.includes(plan.day));
-  card.append(h("div", { class: "goals" },
-    ...Object.entries(goals).map(([sport, goal]) => goalDots(PLAN_SPORTS[sport].label, activitiesIn(days, sport).length, goal)),
-    fact("Série", String(sets)), fact("Vytrvalosť", num(kilometres, 1), "km"),
-    weekPlans.length ? fact("Plán splnený", `${weekPlans.filter(planDone).length} z ${weekPlans.length}`) : null));
-
-  if (state.weekView === 0) card.append(...plansOn(today).map(planRow));
+  const done = days.flatMap(doneSessions);
+  const doneOf = (key) => done.filter((session) => session === key).length;
+  // A part without a goal shows once the week has some of it, a zero is left out.
+  const numbers = [...Object.entries(goals).filter(([key, goal]) => goal || doneOf(key)).map(([key, goal]) => goalDots(goalLabel(key), doneOf(key), goal)),
+    records ? fact("Rekordy", `🏆 ${records}`) : null, sets ? fact("Série", String(sets)) : null, kilometres ? fact("Vytrvalosť", num(kilometres, 1), "km") : null,
+    weekPlans.length ? fact("Plán splnený", `${weekPlans.filter(planDone).length} z ${weekPlans.length}`) : null].filter(Boolean);
+  if (numbers.length) card.append(h("div", { class: "goals" }, ...numbers));
+  const wanted = Object.entries(goals).filter(([, goal]) => goal);
+  if (state.weekView === 0 && wanted.length && wanted.every(([key, goal]) => doneOf(key) >= goal)) card.append(h("p", { class: "note keep", text: "🎉 Cieľ na tento týždeň je splnený." }));
 
   const offer = weekOpen(days);
-  if (state.proposal) {
+  const later = state.weekView === 0 && !offer.length && weekOpen(weekDates(1)).length > 0;
+  if (state.weekGoalsDraft) {
+    card.append(weekGoalsForm());
+  } else if (state.proposal) {
     const box = h("div", { class: "proposal" }, h("div", { class: "group-head", text: "Návrh plánu" }));
     state.proposal.forEach((item, index) => {
       const suggestion = workoutSuggestion(item.sport, item.type);
@@ -3447,12 +3584,12 @@ function weekCard() {
     card.append(box, h("div", { class: "week-actions" },
       h("button", { class: "primary", text: "Uložiť do kalendára", ...(state.proposal.length ? {} : { disabled: "" }), onclick: saveProposal }),
       h("button", { text: "Zrušiť", onclick: () => { state.proposal = null; render(); } })));
-  } else if (offer.length) {
-    card.append(h("div", { class: "week-actions" }, h("button", { class: "primary", text: "Naplánovať týždeň", onclick: () => { state.proposal = weekProposal(days); render(); } })));
-  } else if (state.weekView === 0 && weekOpen(weekDates(1)).length) {
-    card.append(h("div", { class: "week-actions" }, h("button", { class: "primary", text: "Naplánovať budúci týždeň", onclick: () => { state.weekView = 1; state.proposal = weekProposal(weekDates(1)); render(); } })));
   } else {
-    card.append(h("p", { class: "hint", text: "Týždeň je naplánovaný." }));
+    card.append(h("div", { class: "week-actions" },
+      offer.length ? h("button", { text: "Naplánovať týždeň", onclick: () => { state.proposal = weekProposal(days); render(); } })
+        : later ? h("button", { text: "Naplánovať budúci týždeň", onclick: () => { state.weekView = 1; state.proposal = weekProposal(weekDates(1)); render(); } }) : null,
+      h("button", { type: "button", class: "link", text: wanted.length ? "Upraviť cieľ" : "Nastaviť cieľ", onclick: () => { state.weekGoalsDraft = weekGoals(); render(); } })));
+    if (wanted.length && !offer.length && !later) card.append(h("p", { class: "hint", text: "Týždeň je naplánovaný." }));
   }
   if (state.planError) card.append(h("p", { class: "write-error", text: state.planError }));
   if (state.weekView === 0) card.append(aiBlock("week", days[0], "Zhodnotiť týždeň"));
@@ -3552,7 +3689,7 @@ function intensityView(nav) {
   return [nav, filter, info, aiBlock("intensity", null, "Zhodnotiť intenzitu"), h("div", { class: "grid3" }, zoneSummary("Spolu", list), zoneSummary("Beh", list.filter((r) => r.sport === "beh")), zoneSummary("Bicykel", list.filter((r) => r.sport === "bicykel"))),
     weekly, activities, note].filter(Boolean);
 }
-// The same facts wherever a run or ride shows, in its detail and as the latest workout.
+// Every fact of a run or ride, for its detail. The home page picks its own few.
 function workoutFacts(sport, a, detail) {
   return h("div", { class: "facts" },
     fact("Vzdialenosť", num(a.distance / 1000, 1), "km"), fact("Čas", hours(a.moving_time)), fact("Námaha", effortText(a)),
@@ -4050,10 +4187,6 @@ function workoutCharts(sport, a, detail) {
   }
   return out;
 }
-// The latest workout with the picture that suits it: exercises for strength, sets for a swim,
-// and for a run or ride how it compares with the ones before.
-const LAST_SKIP = new Set(["Walk", "Hike"]);
-const LAST_EXERCISES = 4;
 // Goals: where you stand and, at the pace of the last 12 weeks, roughly when you get there.
 // Strength compares estimated 1RM, so more reps at a lighter weight count too. Endurance turns
 // every workout of at least half the distance into a time for the goal distance (Riegel).
@@ -4211,45 +4344,95 @@ async function removeGoal(id) {
   }
   render();
 }
-function lastWorkoutCard() {
-  const a = [...state.activities].filter((x) => !LAST_SKIP.has(x.sport_type)).sort((x, y) => y.start_date.localeCompare(x.start_date))[0];
-  if (!a) return null;
-  const day = a.start_date_local.slice(0, 10);
+// The last day with a workout, its longest workout first: what it was and everything that went better
+// than before, whichever exercise it was in. The rest is in its detail. A walk is no workout.
+const LAST_SKIP = new Set(["Walk", "Hike"]);
+const BETTER_SHOWN = 3;
+const LONGEST_MIN_WEEKS = 4, LONGEST_MIN_OTHERS = 3;
+function activityInfo(a) {
   const workout = a.sport_type === "WeightTraining" ? state.workouts.find((w) => w.id === String(a.id)) : null;
   const [key, sport] = Object.entries(SPORTS).find(([, item]) => item.types.includes(a.sport_type)) ?? [];
-  const icon = a.sport_type === "WeightTraining" ? REGION_MARKS[workout?.region] ?? "🏋️" : ACTIVITY_ICONS[a.sport_type] ?? "•";
-  const title = workout?.region ?? SPORT_NAMES[a.sport_type] ?? a.sport_type;
-  const card = h("section", { class: "card" }, h("div", { class: "last-head" }, mark(icon, `${groupOf(a).id}`),
-    h("div", {}, h("h2", { text: `Posledný tréning: ${title}` }), h("p", { class: "note keep", text: `${dayName(day)} · ${a.name}` }))));
-
+  return { workout, key, sport, icon: a.sport_type === "WeightTraining" ? REGION_MARKS[workout?.region] ?? "🏋️" : ACTIVITY_ICONS[a.sport_type] ?? "•",
+    title: workout?.region ?? SPORT_NAMES[a.sport_type] ?? sport?.label ?? a.sport_type,
+    href: workout ? workoutHref(workout.id) : key ? `#/vytrvalost/${key}/${a.id}` : `#/kalendar/${a.start_date_local.slice(0, 10)}` };
+}
+const shortTime = (seconds) => (seconds < 3570 ? `${Math.round(seconds / 60)} min` : hours(seconds));
+function lastFacts(a, { workout, sport }) {
+  const swim = state.swims.get(String(a.id));
+  if (workout && !workout.watch) return [fact("Čas", shortTime(duration(a))), workout.sets ? fact("Série", String(workout.sets)) : null, workout.volume ? fact("Objem", num(workout.volume / 1000, 1), "t") : null];
+  if (swim) return [fact("Vzdialenosť", num(swim.distance), "m"), fact("Čas plávania", shortTime(swim.swimSeconds)), swim.pace == null ? null : fact("Tempo", clockShort(swim.pace), "/100 m")];
+  if (!sport || !a.distance || !a.average_speed) return [fact("Čas", shortTime(duration(a))), a.average_heartrate ? fact("Tep", num(a.average_heartrate), "bpm") : null];
+  return [fact("Vzdialenosť", num(a.distance / 1000, 1), "km"), fact("Čas", shortTime(duration(a))), fact(sport.paceLabel, sport.paceText(sport.pace(a))),
+    a.total_elevation_gain ? fact("Stúpanie", num(a.total_elevation_gain), "m") : null];
+}
+// A sport's records, once there is another workout to beat.
+function enduranceRecords(sport) {
+  const all = sportActivities(sport);
+  return all.length > 1 ? sportRecords(sport, all) : [];
+}
+// The longest in weeks, out of enough workouts for that to mean something.
+function longestLately(a, sport) {
+  const before = sportActivities(sport).filter((x) => x.start_date < a.start_date).reverse();
+  const others = before.findIndex((x) => x.distance >= a.distance);
+  const weeks = others < 0 ? 0 : Math.floor(daysBetween(before[others].start_date_local.slice(0, 10), a.start_date_local.slice(0, 10)) / 7);
+  return others >= LONGEST_MIN_OTHERS && weeks >= LONGEST_MIN_WEEKS ? `${sport.records[0][0]} ${sport.noun} za ${plural(weeks, "týždeň", "týždne", "týždňov")}` : "";
+}
+function workoutGains(a, { workout, sport, href }, index) {
+  const records = [], better = [];
   if (workout) {
-    card.append(h("div", { class: "facts" }, fact("Čas", hours(duration(a))), workout.watch ? null : fact("Série", String(workout.sets)), workout.watch ? null : fact("Objem", num(workout.volume / 1000, 1), "t"), fact("Námaha", effortText(a)),
-      a.average_heartrate ? fact("Tep", num(a.average_heartrate), "bpm") : null));
-    const index = exerciseIndex();
-    for (const e of workout.exercises.slice(0, LAST_EXERCISES)) {
-      const session = index.get(e.name)?.sessions.find((p) => p.workout === workout);
-      const badge = session?.ormRecord || session?.record ? "🏆 rekord" : session?.change > 0 ? signed(session.change) : "";
-      card.append(h("a", { class: "last-ex", href: exerciseHref(e.name), style: "color:inherit;text-decoration:none" },
-        h("div", {}, h("div", { class: "title", text: e.name }), setChips(e.sets)), badge ? h("span", { class: "badge", text: badge }) : null));
+    for (const name of new Set(workout.exercises.map((e) => e.name))) {
+      const { sessions } = index.get(name);
+      const at = sessions.findIndex((p) => p.workout === workout);
+      const best = sessions.findLast((p) => p.workout === workout && isBest(p));
+      const row = { title: name, href: exerciseHref(name) };
+      if (best && !isJump(best)) {
+        const { set, weight, gain } = bestRow(name, best);
+        records.push({ ...row, value: setLabel(set), gain: weight ? signed(gain) : `odhad 1RM +${num(gain, 1)} kg` });
+      } else if (!best) {
+        const change = exerciseChange(sessions[at], sessions[at - 1]);
+        if (change?.tone === "up") better.push({ ...row, value: sessions[at].top ? setLabel(sessions[at].top) : `${sessions[at].reps} opak.`, gain: change.text });
+      }
     }
-    const more = workout.exercises.length - LAST_EXERCISES;
-    card.append(h("a", { class: "more", href: workoutHref(workout.id), text: more > 0 ? `Celý tréning, ešte ${plural(more, "cvik", "cviky", "cvikov")} ›` : "Celý tréning ›" }));
-  } else if (key === "plavanie" && state.swims.get(String(a.id))) {
-    const swim = state.swims.get(String(a.id));
-    card.append(h("div", { class: "facts" }, fact("Vzdialenosť", num(swim.distance), "m"), fact("Plávanie", hours(swim.swimSeconds)),
-      fact("Tempo", swim.pace == null ? "–" : `${clockShort(swim.pace)} /100 m`), fact("Námaha", effortText(a))));
-    for (const part of (swim.parts ?? []).filter((p) => p.repeats >= MIN_SET_REPEATS && !p.mixed)) card.append(swimPart(part));
-    card.append(h("a", { class: "more", href: `#/vytrvalost/plavanie/${a.id}`, text: "Celý tréning ›" }));
   } else if (sport) {
-    const detail = activityDetail(a);
-    card.append(workoutFacts(sport, a, detail), routeMap(detail, sport) ?? "", ...zoneSection(detail?.stream),
-      h("a", { class: "more", href: `#/vytrvalost/${key}/${a.id}`, text: "Celý tréning ›" }));
-  } else {
-    card.append(h("div", { class: "facts" }, fact("Čas", hours(duration(a))), a.average_heartrate ? fact("Tep", num(a.average_heartrate), "bpm") : null, fact("Námaha", effortText(a))));
+    // Labels like Najdlhší wait for the word they belong to.
+    for (const r of enduranceRecords(sport)) if (String(r.a.id) === String(a.id)) records.push({ title: r.label.includes(" ") ? r.label : `${r.label} ${sport.noun}`, value: r.value, gain: r.sub ?? "", href });
   }
-  card.append(feelForm(a.id, day, a.sport_type));
-  card.append(workout ? aiBlock("workout", workout.id, "Zhodnotiť tréning") : aiBlock("activity", String(a.id), "Zhodnotiť tréning"));
-  return card;
+  return { records, better, longest: sport && a.distance && !records.length ? longestLately(a, sport) : "" };
+}
+function lastWorkoutCard(index) {
+  const workouts = state.activities.filter((a) => !LAST_SKIP.has(a.sport_type));
+  if (!workouts.length) return null;
+  const today = localDay(new Date());
+  const day = workouts[0].start_date_local.slice(0, 10);
+  const recent = day >= addDays(today, -1);
+  const [a, ...others] = workouts.filter((x) => x.start_date_local.slice(0, 10) === day).sort((x, y) => duration(y) - duration(x));
+  const info = activityInfo(a);
+  const { records, better, longest } = workoutGains(a, info, index);
+  const line = ({ title, value, gain, href }) => h("a", { class: "record", href }, h("div", { class: "main" }, h("div", { class: "title", text: title })),
+    h("div", { class: "value" }, value, gain ? h("small", { text: gain }) : null));
+  const betterText = `${plural(better.length, "cvik lepší", "cviky lepšie", "cvikov lepších")} ako minule`;
+  const head = records.length ? `🏆 ${plural(records.length, "nový rekord", "nové rekordy", "nových rekordov")}` : better.length ? `💪 ${betterText}` : longest ? `💪 ${longest}` : "";
+  const top = h("div", { class: "last-top" },
+    h("a", { class: "last-main", href: info.href },
+      h("div", { class: "last-when", text: day === today ? "Dnešný tréning" : recent ? "Včerajší tréning" : `Posledný tréning · ${dayLabel(day)}` }),
+      h("h2", {}, h("span", { "aria-hidden": "true", text: info.icon }), info.title, h("span", { class: "chev", "aria-hidden": "true", text: "›" })),
+      h("div", { class: "facts" }, ...lastFacts(a, info))),
+    head ? h("div", { class: "last-good", text: head }) : null,
+    ...(records.length ? records : better.slice(0, BETTER_SHOWN)).map(line),
+    records.length && better.length ? h("p", { class: "last-more", text: `A ešte ${betterText}.` }) : null);
+  // A swim or an indoor ride has no route to draw.
+  const detail = info.sport && info.key !== "plavanie" && a.distance ? activityDetail(a) : null;
+  const body = h("div", { class: "last-body" },
+    detail ? routeMap(detail, info.sport) : null,
+    recent || state.feel.has(String(a.id)) ? feelForm(a.id, day, a.sport_type, true) : null,
+    ...others.map((x) => {
+      const other = activityInfo(x), best = workoutGains(x, other, index).records.length;
+      return h("a", { class: "record", href: other.href }, mark(other.icon, groupOf(x).id), h("div", { class: "main" }, h("div", { class: "title", text: other.title }),
+        h("div", { class: "sub", text: ["V ten istý deň", shortTime(duration(x)), x.distance ? `${num(x.distance / 1000, 1)} km` : null, best ? `🏆 ${plural(best, "rekord", "rekordy", "rekordov")}` : null].filter(Boolean).join(" · ") })), h("span", { class: "chev", text: "›", "aria-hidden": "true" }));
+    }),
+    // The coach knows nothing of a workout recorded only on the watch.
+    info.workout?.watch ? null : aiBlock(info.workout ? "workout" : "activity", String(a.id), "Zhodnotiť tréning"));
+  return h("section", { class: "card last" }, top, body.childElementCount ? body : null);
 }
 function swimCard(swim) {
   const card = h("section", { class: "card" }, h("h2", { text: `Série, ${fullDate(swim.day)}` }),
@@ -4987,7 +5170,7 @@ function tabs(page) {
 // The gear of Lucide icons (ISC licence).
 const GEAR_PATH = "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z";
 // Raise it with a change people would notice, the deploy time below says which build it is.
-const APP_VERSION = "1.4";
+const APP_VERSION = "1.5";
 async function saveJournalSettings(next) {
   try {
     await write("PUT", "/api/settings/journal", next);
@@ -5137,7 +5320,8 @@ function overviewView(page) {
   }
   if (page === "ciele") return [overviewNav(page), goalsCard()];
   if (page === "dennik") return [overviewNav(page), ...journalView()];
-  return [overviewNav(page), heroCard(), journalCard(), alertsCard(), weekCard(), lastWorkoutCard()].filter(Boolean);
+  const index = exerciseIndex();
+  return [overviewNav(page), lastWorkoutCard(index), journalCard(), alertsCard(), nextCard(), weekCard(index)].filter(Boolean);
 }
 let renderedPage = null;
 function render() {
