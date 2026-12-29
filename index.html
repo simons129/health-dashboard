@@ -504,6 +504,15 @@ details.table-fold[open] { margin-top: 8px; }
 .year-line b { font-size: 18px; font-weight: 680; white-space: nowrap; }
 .year-note { margin: 8px 0; }
 .year-note:empty { display: none; }
+/* Distances of watch workouts typed in by hand. */
+.typed-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; font-size: 13.5px; color: var(--ink-2); }
+.typed-line button { flex: none; }
+.typed-form { margin: 8px 0 12px; }
+.typed-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 22px; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--grid); font-size: 13.5px; }
+.typed-row small { display: block; color: var(--ink-2); font-size: 12px; }
+.typed-row input { width: 100%; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.typed-row input[aria-invalid=true] { border-color: var(--critical); }
+.typed-row .unit { color: var(--ink-2); }
 .year-link { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .year-link .main { flex: 1; min-width: 0; }
 .year-link h2 { margin: 0; }
@@ -942,25 +951,29 @@ async function api(path) {
 // to Apple Health too, those are already here from Strava, and a few minutes is a workout started by mistake.
 const WATCH_SPORTS = { traditional_strength_training: "WeightTraining", functional_strength_training: "WeightTraining", swimming: "Swim", running: "Run", cycling: "Ride" };
 const WATCH_MIN_SECONDS = 10 * 60;
+// Distances typed in by hand, in metres by the uuid of the workout. They are kept apart from the workouts,
+// Apple Health sends those again and would overwrite them.
+const WATCH_DISTANCES = "/api/settings/watch_distances";
 let watchLoad = null;
 function watchWorkouts() {
   if (!watchLoad || Date.now() - watchLoad.at > 60e3) {
+    const typed = api(WATCH_DISTANCES).then((doc) => doc?.data ?? {}).catch(() => ({}));
     watchLoad = { at: Date.now(), list: Promise.all(Object.keys(WATCH_SPORTS).map((type) => api(`/api/apple_exercise?filter.type=${type}&sort=start_time&order=desc&limit=1000`)))
-      .then((pages) => pages.flatMap((r) => r?.items ?? []).map((d) => d.data)
-        .filter((e) => !/strava|motra/i.test(e.source ?? "") && e.duration_seconds >= WATCH_MIN_SECONDS).map(watchActivity))
+      .then(async (pages) => { const metres = await typed; return pages.flatMap((r) => r?.items ?? []).map((d) => d.data)
+        .filter((e) => !/strava|motra/i.test(e.source ?? "") && e.duration_seconds >= WATCH_MIN_SECONDS).map((e) => watchActivity(e, metres[e.uuid] ?? null)); })
       .catch(() => []) };
   }
   return watchLoad.list;
 }
 // The same shape as a Strava activity, so the calendar, the load and the counts take it as it is.
 // The time counts pauses too, so there is no speed: it would look slower than it was.
-function watchActivity(e) {
+function watchActivity(e, typed) {
   const start = new Date(e.start_time), sport = WATCH_SPORTS[e.type];
   const iso = (date) => `${date.toISOString().slice(0, 19)}Z`;
   return { id: `watch-${e.uuid}`, name: "Apple Watch", type: sport, sport_type: sport,
     start_date: iso(start), start_date_local: iso(new Date(start.getTime() - start.getTimezoneOffset() * 60000)),
-    elapsed_time: e.duration_seconds, moving_time: e.duration_seconds, distance: e.meters ?? 0, total_elevation_gain: 0, average_speed: 0,
-    has_heartrate: false, manual: true, device_name: "Apple Watch", watch: true };
+    elapsed_time: e.duration_seconds, moving_time: e.duration_seconds, distance: e.meters ?? typed ?? 0, total_elevation_gain: 0, average_speed: 0,
+    has_heartrate: false, manual: true, device_name: "Apple Watch", watch: true, ...(e.meters || sport === "WeightTraining" ? {} : { typedDistance: typed }) };
 }
 // Watch workouts that no workout of the same sport overlaps, added to a list in its order. When two apps
 // saved the same one to Apple Health, the one with the distance stays.
@@ -4620,12 +4633,59 @@ function compareText(now, before, text, lowerIsBetter) {
   if (Math.abs(diff) < 1e-9) return "bez zmeny";
   return `${diff > 0 ? "+" : "−"}${text(Math.abs(diff))}${lowerIsBetter ? (diff < 0 ? " (lepšie)" : " (horšie)") : ""}`;
 }
-// Life Dashboard sends the distance of a workout since its version 1.15, history sent before has none until it
-// is sent again. A ride may be an indoor one, which never has any, so the hint is only for the other two.
-function missingDistance(key, rows) {
-  const watch = key === "bicykel" ? [] : rows.filter((a) => a.watch);
-  if (!watch.length || watch.some((a) => a.distance)) return null;
-  return h("p", { class: "note keep", text: `${plural(watch.length, ...SPORT_COUNTS[key])} z hodiniek bez vzdialenosti. V appke Life Dashboard zapni v What to send aj Distance a cez Send history pošli posledný rok znova.` });
+// Apple Health may have sent a workout without its distance. It can be typed in here, for all of a sport at
+// once: swims in metres, the rest in kilometres. Zero says there was none, like on an indoor bike.
+const typedUnit = (key) => (key === "plavanie" ? { unit: "m", metres: 1, min: 25, max: 30000, hint: "Plávanie píš v metroch, napríklad 1500." }
+  : { unit: "km", metres: 1000, min: 0.1, max: 500, hint: "Vzdialenosť píš v kilometroch, napríklad 8,5." });
+// Null for an empty field, NaN for one that makes no sense, else metres.
+function typedMetres(key, text) {
+  const { metres, min, max } = typedUnit(key), clean = String(text ?? "").replace(/\s/g, "").replace(",", ".");
+  if (!clean) return null;
+  const value = Number(clean);
+  return value === 0 || (value >= min && value <= max) ? Math.round(value * metres) : NaN;
+}
+// The form holds only what was changed: the same form can show more workouts on another page, and those
+// not touched must keep their distance.
+const typedText = (a) => state.distanceForm.values[a.id] ?? (a.typedDistance == null ? "" : String(a.typedDistance / typedUnit(state.distanceForm.key).metres).replace(".", ","));
+async function saveDistances(rows) {
+  const form = state.distanceForm, typed = rows.map((a) => [a, typedMetres(form.key, typedText(a))]);
+  if (typed.some(([, metres]) => Number.isNaN(metres))) { form.checked = true; form.error = typedUnit(form.key).hint; return render(); }
+  try {
+    // Read again first, so that nothing typed on another device or not loaded here is lost.
+    const next = { ...(await api(WATCH_DISTANCES))?.data };
+    for (const [a, metres] of typed) { const uuid = a.id.slice("watch-".length); if (metres == null) delete next[uuid]; else next[uuid] = metres; }
+    await write("PUT", WATCH_DISTANCES, next);
+    const byId = new Map(typed.map(([a, metres]) => [a.id, metres]));
+    const fill = (list) => list.map((a) => (byId.has(a.id) ? { ...a, distance: byId.get(a.id) ?? 0, typedDistance: byId.get(a.id) } : a));
+    state.activities = fill(state.activities);
+    if (state.trend) state.trend.strava = fill(state.trend.strava);
+    watchLoad = null;
+    state.distanceForm = null;
+    saveSnapshot();
+  } catch {
+    form.error = "Vzdialenosti sa nepodarilo uložiť. Skús to znova.";
+  }
+  render();
+}
+function watchDistances(key, list) {
+  const rows = list.filter((a) => a.typedDistance !== undefined).reverse();
+  if (!rows.length) return null;
+  const missing = rows.filter((a) => a.typedDistance === null).length, { unit } = typedUnit(key);
+  if (state.distanceForm?.key !== key) {
+    const open = () => { state.distanceForm = { key, error: "", values: {} }; render(); };
+    return h("div", { class: "typed-line" }, h("span", { text: missing ? `${plural(missing, ...SPORT_COUNTS[key])} z hodiniek bez vzdialenosti` : "Vzdialenosti doplnené ručne" }),
+      h("button", { type: "button", ...(missing ? {} : { class: "link" }), text: missing ? "Doplniť" : "Upraviť", onclick: open }));
+  }
+  const form = state.distanceForm;
+  return h("div", { class: "typed-form", role: "group", "aria-label": "Doplniť vzdialenosti" },
+    h("p", { class: "note keep", text: "Nájdeš ich v iPhone v appke Kondícia pri každom tréningu. Kde žiadna nebola, napíš 0. Prázdne môžeš doplniť neskôr." }),
+    ...rows.map((a) => { const day = a.start_date_local.slice(0, 10);
+      return h("label", { class: "typed-row" }, h("span", {}, fullDate(day), h("small", { text: `${a.start_date_local.slice(11, 16)} · ${shortTime(duration(a))}` })),
+        h("input", { type: "text", inputmode: key === "plavanie" ? "numeric" : "decimal", autocomplete: "off", value: typedText(a), "aria-label": `Vzdialenosť ${fullDate(day)} v ${unit}`,
+          ...(form.checked && Number.isNaN(typedMetres(key, typedText(a))) ? { "aria-invalid": "true" } : {}), oninput: (event) => { form.values[a.id] = event.target.value; event.target.removeAttribute("aria-invalid"); } }), h("span", { class: "unit", text: unit })); }),
+    form.error ? h("p", { class: "write-error", role: "alert", text: form.error }) : null,
+    h("div", { class: "week-actions" }, h("button", { type: "button", class: "primary", text: "Uložiť", onclick: (event) => { event.target.disabled = true; saveDistances(rows); } }),
+      h("button", { type: "button", class: "link", text: "Zrušiť", onclick: () => { state.distanceForm = null; render(); } })));
 }
 function sportView() {
   const key = SPORTS[route().kind] || route().kind === "intensita" ? route().kind : "beh";
@@ -4714,10 +4774,8 @@ function sportView() {
       h("div", { class: "main" }, h("div", { class: "title", text: a.name }),
         h("div", { class: "sub", text: [shortDate(dayOf(a)), hours(a.moving_time), a.total_elevation_gain ? `${num(a.total_elevation_gain)} m↑` : null].filter(Boolean).join(" · ") })),
       h("div", { class: "value" }, a.distance ? `${num(a.distance / 1000, 1)} km` : "–", h("small", { text: [a.average_speed ? sport.paceText(sport.pace(a)) : null, a.average_heartrate ? `${num(a.average_heartrate)} bpm` : null].filter(Boolean).join(" · ") }))));
-  const listCard = h("section", { class: "card" }, h("h2", { text: `Aktivity (${list.length})` }),
+  const listCard = h("section", { class: "card" }, h("h2", { text: `Aktivity (${list.length})` }), watchDistances(key, list),
     h("div", { class: "rows-plain" }, ...activityRows.slice(0, SHORT_LIST), moreList(activityRows.slice(SHORT_LIST))));
-  const missing = missingDistance(key, list);
-  if (missing) listCard.append(missing);
   if (!recent.length) listCard.append(h("div", { class: "empty", text: "V tomto období žiadna aktivita." }));
 
   const swims = key === "plavanie" ? [...state.swims.values()].sort((a, b) => b.day.localeCompare(a.day)) : [];
@@ -5216,7 +5274,7 @@ function tabs(page) {
 // The gear of Lucide icons (ISC licence).
 const GEAR_PATH = "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z";
 // Raise it with a change people would notice, the deploy time below says which build it is.
-const APP_VERSION = "1.9";
+const APP_VERSION = "1.10";
 async function saveJournalSettings(next) {
   try {
     await write("PUT", "/api/settings/journal", next);
@@ -5477,8 +5535,8 @@ function yearView() {
   const sportCards = sports.map(({ key, sport, rows, last }) => h("section", { class: "card" }, h("h2", { text: `${PLAN_SPORTS[key].mark} ${sport.label}` }),
     h("div", { class: "facts" }, factWith("Vzdialenosť", num(kilometres(rows), kilometres(rows) < 100 ? 1 : 0), "km", last.length ? versus(`${num(kilometres(last))} km`) : null),
       fact("Počet", plural(rows.length, ...SPORT_COUNTS[key])), fact("Čas", num(rows.reduce((sum, a) => sum + duration(a), 0) / 3600), "h"),
-      key === "plavanie" ? null : fact("Stúpanie", num(rows.reduce((sum, a) => sum + (a.total_elevation_gain ?? 0), 0)), "m")),
-    ...(rows.length > 1 ? sportRecords(sport, rows) : []).map((r) => record(r.label.includes(" ") ? r.label : `${r.label} ${sport.noun}`, shortDate(activityDay(r.a)), r.value, r.sub, `#/vytrvalost/${key}/${r.a.id}`)), missingDistance(key, rows)));
+      key === "plavanie" ? null : fact("Stúpanie", num(rows.reduce((sum, a) => sum + (a.total_elevation_gain ?? 0), 0)), "m")), watchDistances(key, rows),
+    ...(rows.length > 1 ? sportRecords(sport, rows) : []).map((r) => record(r.label.includes(" ") ? r.label : `${r.label} ${sport.noun}`, shortDate(activityDay(r.a)), r.value, r.sub, `#/vytrvalost/${key}/${r.a.id}`))));
 
   const gains = yearGains(index, year), heaviest = logged.reduce((a, b) => (!a || b.volume > a.volume ? b : a), null);
   const strength = workouts.length ? h("section", { class: "card" }, h("h2", { text: "🏋️ Sila" }),
